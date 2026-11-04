@@ -4,6 +4,10 @@
 - Date: 2026-09-24
 - Amends: [ADR-0022](ADR-0022-add-a-steam-big-picture-session-with-gamescope-session-cachyos.md)
   (its "Switch to Desktop" behaviour)
+- Amended: 2026-11-04, `gnome-control-center` and with it `gnome-shell` and
+  `gnome-session` left the machine ([ADR-0030](ADR-0030-manage-online-accounts-with-the-standalone-app-and-route-its-notification.md));
+  `gnome.desktop` no longer exists, so the `NoExtract` line below simply
+  never matches. The session list itself is unchanged.
 
 ## Context
 
@@ -18,9 +22,10 @@ exactly "Niri" first, then "Steam".
   `NoDisplay=` and `Hidden=`. It remembers the last session by desktop file
   ID (`niri.desktop`).
 - `/usr/share/wayland-sessions/gnome.desktop` comes from `gnome-session`, a
-  dependency of `gnome-shell`, which `gnome-control-center` requires. That
-  package stays: it is the only UI that adds GNOME Online Accounts
-  (`packages/pacman.txt`). The GNOME session itself is not wanted.
+  dependency of `gnome-shell`, which `gnome-control-center` requires. At the
+  time that package stayed as the only UI that adds GNOME Online Accounts
+  (since 2026-11-04 `gnome-online-accounts-gtk` does, ADR-0030). The GNOME
+  session itself is not wanted.
 - Steam's "Switch to Desktop" runs `steamos-session-select plasma`. Under
   greetd that only runs `steam -shutdown` and stops
   `gamescope-session.target`, so `start-gamescope-session` returns and, per
@@ -44,8 +49,9 @@ exactly "Niri" first, then "Steam".
    `XDG_CURRENT_DESKTOP` still selects gamescope's portal configuration)
    are installed in `/usr/local/share/wayland-sessions`. Within one directory
    the greeter loads files in name order, and `niri.desktop` sorts before
-   `steam.desktop`. GNOME is hidden by having no entry at all, while
-   `gnome-control-center` and `gnome-session` stay installed.
+   `steam.desktop`. GNOME is hidden by having no entry at all, so the
+   list is right whether or not `gnome-session` is installed (it was then;
+   it is gone since ADR-0030).
 3. **Steam hands over to Niri in the same login.** `steam-session`
    (`system/local/bin/steam-session`, installed as
    `/usr/local/bin/steam-session`) runs `start-gamescope-session` with its
@@ -101,8 +107,9 @@ exactly "Niri" first, then "Steam".
   greeter deduplicates by `Name=` only, so a new name adds a fourth and fifth
   entry instead of renaming; the packaged "Gamescope" and "GNOME" stay
   visible; rejected.
-- **Removing `gnome-control-center`**: loses the only UI for GNOME Online
-  Accounts, which mail depends on; rejected.
+- **Removing `gnome-control-center`**: at the time the only UI for GNOME
+  Online Accounts, which mail depends on; rejected then, done on 2026-11-04
+  once `gnome-online-accounts-gtk` existed (ADR-0030).
 - **Autologin back into Niri after "Switch to Desktop"**: needs a greetd
   `initial_session` that SteamOS's `steam-set-session` does not support, and
   would log in without a password; rejected in favour of the handover.

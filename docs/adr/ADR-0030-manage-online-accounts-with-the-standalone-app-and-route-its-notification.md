@@ -4,7 +4,9 @@
 - Date: 2026-11-04
 - Amends: [ADR-0010](ADR-0010-adopt-hylki-as-mail-client-via-flatpak.md)
   (`gnome-control-center` leaves the official manifest; everything else in
-  that ADR stands)
+  that ADR stands) and [ADR-0023](ADR-0023-own-the-greeter-session-list-and-hand-steam-over-to-niri.md)
+  (its reason to keep `gnome-control-center`, and with it `gnome-session`,
+  no longer holds; the session list is unaffected)
 
 ## Context
 

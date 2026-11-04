@@ -29,8 +29,9 @@ to Desktop" continues into Niri without a new login.
     once `NoExtract` is in effect.
   The Steam entry and wrapper are only installed when
   `/usr/bin/start-gamescope-session` exists; otherwise the script says it
-  skips them. GNOME disappears from the list only; `gnome-control-center`
-  and `gnome-session` stay installed for GNOME Online Accounts.
+  skips them. GNOME disappears from the list by having no entry; since
+  ADR-0030 `gnome-session` is not installed either, so the `NoExtract` line
+  never matches and does no harm.
 - `chezmoi/dot_config/gamescope/xbindkeysrc` and the drop-in
   `chezmoi/dot_config/systemd/user/gamescope-xbindkeys.service.d/xbindkeysrc.conf`
   give the packaged `gamescope-xbindkeys.service` a configuration; it
