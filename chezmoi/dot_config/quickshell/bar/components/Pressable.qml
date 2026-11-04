@@ -2,16 +2,18 @@ import QtQuick
 
 // Anything that acts on a click, Space, Return or Enter: a hit area with the
 // pointing hand, Tab focus and the accessible press action. With
-// secondaryEnabled a right click or the Menu key emits secondaryActivated.
-// Keys with Alt, Ctrl or Meta pass on to the window's shortcuts; an owner
-// adds keys with the specific handlers (Keys.onLeftPressed), which run first.
-// The content and the FocusRing are the owner's children.
+// secondaryEnabled a right click or the Menu key emits secondaryActivated;
+// with middleEnabled a middle click emits middleActivated. Keys with Alt,
+// Ctrl or Meta pass on to the window's shortcuts; an owner adds keys with
+// the specific handlers (Keys.onLeftPressed), which run first. The content
+// and the FocusRing are the owner's children.
 Item {
     id: pressable
 
     property bool focusable: true
     property string accessibleName: ""
     property bool secondaryEnabled: false
+    property bool middleEnabled: false
     // The hit area from the top; a row that expands keeps it on its header.
     property real pointerHeight: height
 
@@ -20,6 +22,7 @@ Item {
 
     signal activated
     signal secondaryActivated
+    signal middleActivated
 
     activeFocusOnTab: focusable
 
@@ -46,10 +49,12 @@ Item {
         height: pressable.pointerHeight
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        acceptedButtons: pressable.secondaryEnabled ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
+        acceptedButtons: Qt.LeftButton | (pressable.secondaryEnabled ? Qt.RightButton : Qt.NoButton) | (pressable.middleEnabled ? Qt.MiddleButton : Qt.NoButton)
         onClicked: mouse => {
             if (mouse.button === Qt.RightButton)
                 pressable.secondaryActivated();
+            else if (mouse.button === Qt.MiddleButton)
+                pressable.middleActivated();
             else
                 pressable.activated();
         }

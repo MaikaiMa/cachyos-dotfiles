@@ -177,20 +177,23 @@ Singleton {
     // --- Notification list ---
     readonly property int notificationHeaderGap: 10
     readonly property int notificationHeaderHeight: 28
-    readonly property int notificationRowHeight: 62
+    readonly property int notificationRowHeight: 48
     readonly property int notificationRowGap: 6
     readonly property int notificationRowRadius: 14
     readonly property int notificationListMaxHeight: listMaxHeight
-    // A list row expanded in place: the body in at most four lines, the image
-    // right of the text, the action pills and the reply field under it.
+    // A list row expanded by its chevron: the app line slides in over the
+    // summary, the body wraps, then the image, the reply field and the
+    // action pills, each notificationRowPadding below the last.
     readonly property int notificationRowPadding: 8
-    // The app badge left of the text, the dismiss button at the right end.
+    // The app badge left of the text, which turns into the chevron button
+    // under the pointer or with focus, and the dismiss button at the right
+    // end, both centred on the collapsed row.
     readonly property int notificationBadge: 26
     readonly property int notificationBadgeRadius: 8
     readonly property int notificationBadgeInset: 10
     readonly property int notificationTextGap: 10
     readonly property int notificationColumnGap: 6
-    readonly property int notificationDismissSize: 22
+    readonly property int notificationDismissSize: 26
     readonly property int notificationAppLineHeight: 14
     readonly property int notificationSummaryLineHeight: 17
     readonly property int notificationBodyFontSize: fontSizeDetail
@@ -198,7 +201,8 @@ Singleton {
     readonly property int notificationBodyMaxLines: 4
     readonly property int notificationImageMaxSize: 64
     readonly property int notificationReplyWidth: 72
-    // Action pills in the Settings list.
+    // The action pills at the bottom of the expanded row, the default action
+    // first; the slot at the right end is kept for a later snooze control.
     readonly property int notificationActionHeight: pillHeight
     readonly property int notificationActionFontSize: fontSizeSmall
     readonly property int notificationActionPadding: pillPadding

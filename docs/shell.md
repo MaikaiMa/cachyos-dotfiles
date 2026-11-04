@@ -43,16 +43,24 @@ notification list with dismiss and "Clear all". The Wi-Fi and Bluetooth
 tiles open their own panels (see below). The island grows to the panel's own height,
 so it shrinks in one island animation when notifications leave.
 
-Since ADR-0028 the list is the bar's own daemon's: newest first, a click
-on a row expands it in place (one row at a time, with the island's grow
-and shrink timing) to the full body in at most four lines, the image at
-most 64 px right of the text when it is not already the icon, every
-action as a pill (the default action first, tinted `primary`, labelled
-"Open" when the sender gives it no text) and, when the sender asks for it
-(`hasInlineReply`), a reply field with Send; Enter sends. Actions and the
-reply exist only while the sender's notification is alive, so rows
-restored from the history after a bar restart show neither. An action or
-a reply closes the notification with reason "dismissed by user" and its
+Since ADR-0028 the list is the bar's own daemon's: newest first, each
+row a 48 px button (`Pressable`) whose click, Enter or Space run its
+verb (`Notifications.act`: the default action, else the app's window
+brought forward), middle click dismisses. Under the pointer, with focus
+or while expanded the app icon turns into a chevron button, and only
+that expands the row (one at a time, with the island's grow and shrink
+timing): the app line slides in with the app name and the arrival time
+(`Notifications.stampFor`: the time on the same day, else the date), the
+body wraps to at most four lines, then the image at 64 px when it is not
+already the icon, a reply field with Send when the sender asks for it
+(`hasInlineReply`; Enter sends), and the action pills, the default one
+first in `primary` and labelled "Open" when the sender gives it no
+text. The row is a `FocusScope`, so Tab through its controls keeps the
+chevron shown. A sender with an empty app name gets its desktop entry's
+name (`Notifications.appNameFor`). Actions and the reply exist only
+while the sender's notification is alive, so rows restored from the
+history after a bar restart show neither. The verb, an action or a
+reply closes the notification with reason "dismissed by user" and its
 row leaves, unless the sender marked it resident. One default action is
 the bar's own: `Notifications.defaultActionOverrides` maps a sender's
 desktop-entry hint (its app name is translated) to a command the bar runs
@@ -732,7 +740,7 @@ chezmoi/dot_config/quickshell/bar/      -> ~/.config/quickshell/bar/
     DisplayPanel.qml                    night light, brightness, keyboard backlight, rear light
     PanelControlRow.qml                 panels from Settings: back, optional switch with state, DMS settings button
     NotificationList.qml                Settings: the notification history under its header, with its settled height
-    NotificationRow.qml                 one notification with dismiss, expands in place, collapses when it leaves
+    NotificationRow.qml                 one notification as a button; its chevron expands it to app line, body, image, reply and pills
     AppVolumeRow.qml                    Sound: one application's icon, name and volume capsule
   components/                           shared pieces, service-free except Clock and BatteryIcon
     Island.qml                          island surface: colour, radius, shadow, size animation
@@ -743,7 +751,7 @@ chezmoi/dot_config/quickshell/bar/      -> ~/.config/quickshell/bar/
     Appear.qml                          container that cross-fades with shown; hidden it is not drawn and takes no input
     Label.qml                           themed Text: secondary, strong, numeric (tabular figures), lineHeightPx; plain text
     FocusRing.qml                       keyboard focus ring around its parent
-    Pressable.qml                       click, Space, Return and Enter, right click and Menu, hover, pointing hand, accessible press
+    Pressable.qml                       click, Space, Return and Enter, right click and Menu, middle click, hover, pointing hand, accessible press
     IconButton.qml                      round icon button on Pressable: plain, accent, filled, or icon only
     PillButton.qml                      text pill on Pressable: optional icon, filled, tone, checked chip, spinning icon
     InlineField.qml                     one-line text field with a submit button: Wi-Fi password, notification reply
@@ -1547,8 +1555,9 @@ Three shapes hold for every service:
   `invoke(id, identifier)` (`NotificationAction.invoke()` itself closes a
   notification that is not resident), `reply(id, text)`,
   `activate(id, identifier)` and `open(id)` (the peek's verbs; `finish(id)`
-  then drops the entry unless the notification is resident),
-  `isResident(id)`, `hasDefaultAction(id)`, `pillActions(notification)`
+  then drops the entry unless the notification is resident), `act(id)`
+  (`open` without the finish: the list animates its row out itself),
+  `isResident(id)`, `hasDefaultAction(id)`, `actionsFor(notification)`
   (`{ id, text, tone }`, the default action first with tone `accent`),
   `liveObject(id)`, `entryFor(id)`, `toggleDoNotDisturb()`,
   `hasRecentFor(appId)`, `iconFor(id)` and `imageFor(id)` (the live

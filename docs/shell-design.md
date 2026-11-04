@@ -569,20 +569,52 @@ stay (open the list, middle click clears all, right click toggles do
 not disturb). The workspace pill alert is unchanged
 and now comes from the daemon itself instead of a history file.
 
-**List.** The Settings list keeps its rows as approved in r3 (app icon,
-app name, summary, one line of body, 62 px), newest first, a click-x per
-row and "Clear all". A click on a row expands it
-in place: the full body (at most four lines, scrolling inside the list
-beyond that), the image when there is one (at most 64 px, right of the
-text), every action as a pill, and the inline reply field with a Send
-button when the sender asked for one (`hasInlineReply`); Enter sends.
-A second click, or expanding another row, collapses it. Actions and the
-reply field exist only while the sender's notification is still alive;
-rows restored from history after a bar restart show neither and say
-nothing about it. Dismiss closes a live notification with reason
-"dismissed by user" and drops a historic one from the file; "Clear all"
-does that for every row. Resident notifications stay in the list after
-an action until dismissed.
+**List.** Rethought 2026-11-04 after a month of use: the click only
+expanded, every action took two clicks, the default one sat at the
+bottom of the expanded row, and a screenshot's thumbnail was squeezed
+beside the text. Decided with Maikel the same day, after a first
+rebuild that put every action as text on the app line was rejected on
+sight (three verbs pushed the app name out and read as noise above
+every row; hover-expansion added lines nobody asked for).
+
+The collapsed row is 48 px: the app's icon on a 26 px rounded disc,
+the summary over one line of body, and a 26 px dismiss glyph, bare at
+rest with a hover disc, icon and glyph both centred on the row. The
+app name is not shown. The row is a button: a click, Enter or Space
+anywhere but the icon slot and the x run its verb, the default action
+when the sender has one, else the app's window forward, and the row
+leaves unless the notification is resident; middle click dismisses.
+Nothing grows on hover. Under the pointer, with keyboard focus or
+while expanded, the icon cross-fades into a chevron button of the same
+shape (`expand_more`, `expand_less` once open), and that button alone
+expands and collapses the row; the chevron stays while the row is
+open so the way back is visible. Expanded, in order, each 8 px under
+the last: the app line slides in over the summary with the app name, a
+dot and the arrival time (the time on the same calendar day, else the
+date as `dd-MM-yy`), the body wraps to at most four lines (scrolling
+inside the list beyond that), the image when there is one (64 px tall,
+left-aligned with the text; never shown collapsed), the inline reply
+field with Send when the sender asked for one (`hasInlineReply`; Enter
+sends), and the action pills left to right starting with the default
+action in `primary`, labelled "Open" when the sender gives it no text.
+The right end of the pill row is kept free for a later snooze control
+(a timer icon, only while expanded). Because the app line and time are
+always there to reveal, every row has a chevron, also one without
+actions or image. One row is expanded at a time. Tab order: the row,
+its chevron, the x, then the reply field and the pills while open; the
+row is a focus scope, so Tab through its controls keeps the chevron
+shown. The icon centred on the 48 px row and the icon centred on the
+expanded app-name plus summary block are the same pixel, so nothing
+slides. A sender with an empty app name (Flatpak senders such as
+Hylki) gets its desktop entry's name. Actions and the reply field exist
+only while the sender's notification is still alive; rows restored
+from history after a bar restart show neither and say nothing about
+it. Dismiss closes a live notification with reason "dismissed by user"
+and drops a historic one from the file; "Clear all" does that for
+every row. Resident notifications stay in the list after an action
+until dismissed. Still open: the first focus going to the list when it
+was opened on purpose (Mod+N, the bell, the "+N" blob), and the snooze
+control.
 
 **History.** `$XDG_STATE_HOME/dotfiles-bar/notifications.json`, the
 file that already holds dismissals and seen marks, becomes the history:

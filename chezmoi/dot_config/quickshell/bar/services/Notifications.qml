@@ -154,11 +154,31 @@ Singleton {
         return source ? iconSource(source.appIcon ?? "", source.desktopEntry ?? "", imageFor(id)) : "";
     }
 
+    // Flatpak senders such as Hylki send an empty app name and only the
+    // desktop-entry hint; the entry's name stands in, then the raw id.
+    function appNameFor(appName: string, desktopEntry: string): string {
+        if (appName !== "")
+            return appName;
+        if (desktopEntry === "")
+            return "";
+        const entry = DesktopEntries.byId(desktopEntry) ?? DesktopEntries.heuristicLookup(desktopEntry);
+        return entry && entry.name ? entry.name : desktopEntry;
+    }
+
+    // When a notification arrived, for the expanded row: the time on the
+    // same calendar day, else the date.
+    function stampFor(timestamp: real): string {
+        const date = new Date(timestamp);
+        const today = new Date(now);
+        const sameDay = date.getFullYear() === today.getFullYear() && date.getMonth() === today.getMonth() && date.getDate() === today.getDate();
+        return sameDay ? Qt.formatTime(date, "HH:mm") : Qt.formatDate(date, "dd-MM-yy");
+    }
+
     function entryFrom(notification: var, id: string): var {
         return {
             id: id,
             serverId: notification.id,
-            appName: notification.appName ?? "",
+            appName: appNameFor(notification.appName ?? "", notification.desktopEntry ?? ""),
             summary: notification.summary ?? "",
             body: notification.body ?? "",
             appIcon: notification.appIcon ?? "",
@@ -170,9 +190,9 @@ Singleton {
         };
     }
 
-    // The actions shown as pills, as { id, text, tone }: the default action
-    // first, under its own label or "Open", then the others in the sender's order.
-    function pillActions(notification: var): var {
+    // The actions as { id, text, tone }: the default action first, under its
+    // own label or "Open" with tone accent, then the others in the sender's order.
+    function actionsFor(notification: var): var {
         if (!notification)
             return [];
         const actions = notification.actions ?? [];
@@ -360,10 +380,11 @@ Singleton {
         return true;
     }
 
-    // Without a default action the row's text brings the app's window forward.
-    function open(id: string) {
+    // The row's verb: the default action, or without one the app's window
+    // brought forward. The list animates the row out itself before finish.
+    function act(id: string) {
         if (hasDefaultAction(id)) {
-            activate(id, "default");
+            invoke(id, "default");
             return;
         }
         const item = entryFor(id) ?? liveObject(id);
@@ -371,6 +392,10 @@ Singleton {
         if (window)
             Niri.focusWindow(window.id);
         markSeen([id]);
+    }
+
+    function open(id: string) {
+        act(id);
         finish(id);
     }
 
@@ -399,7 +424,7 @@ Singleton {
         return {
             id: String(entry.id),
             serverId: Number(entry.serverId) || 0,
-            appName: String(entry.appName ?? ""),
+            appName: appNameFor(String(entry.appName ?? ""), String(entry.desktopEntry ?? "")),
             summary: String(entry.summary ?? ""),
             body: String(entry.body ?? ""),
             appIcon: String(entry.appIcon ?? ""),

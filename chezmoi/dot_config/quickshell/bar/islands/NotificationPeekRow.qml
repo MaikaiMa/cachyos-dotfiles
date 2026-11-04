@@ -32,7 +32,7 @@ Item {
     readonly property bool isBacklogRow: rowId === NotificationStack.backlogRow
     readonly property var notification: !isBacklogRow && Notifications.liveIds.includes(rowId) ? Notifications.liveObject(rowId) : null
     readonly property bool critical: !!notification && notification.urgency === NotificationUrgency.Critical
-    readonly property var actions: Notifications.pillActions(notification).slice(0, Theme.notificationPeekActions)
+    readonly property var actions: Notifications.actionsFor(notification).slice(0, Theme.notificationPeekActions)
 
     readonly property bool dismissShown: (internal.hoverRested || internal.pressRevealed) && !leaving
     readonly property bool revealed: actions.length > 0 && dismissShown

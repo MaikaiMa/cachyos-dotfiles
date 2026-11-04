@@ -40,8 +40,18 @@ Item {
             leavingIds = leavingIds.concat([id]);
     }
 
+    // One row expands at a time, by its chevron.
     function toggleExpanded(id: string) {
         expandedId = expandedId === id ? "" : id;
+    }
+
+    // The row's verb: its default action, else the app's window forward;
+    // the row leaves unless the sender marked the notification resident.
+    function open(id: string) {
+        const resident = Notifications.isResident(id);
+        Notifications.act(id);
+        if (!resident)
+            dismiss(id);
     }
 
     function noteExtra(id: string, extra: real) {
@@ -76,7 +86,8 @@ Item {
             return {
                 appName: item.appName,
                 summary: item.summary,
-                body: item.body
+                body: item.body,
+                timestamp: item.timestamp
             };
         });
         const kept = leavingIds.filter(id => ids.includes(id));
@@ -172,7 +183,8 @@ Item {
             width: ListView.view.width
             leaving: list.clearing || list.leavingIds.includes(notificationId)
             expanded: list.expandedId === notificationId
-            onExpandRequested: list.toggleExpanded(notificationId)
+            onOpenRequested: list.open(notificationId)
+            onToggleRequested: list.toggleExpanded(notificationId)
             onExpansionExtraChanged: list.noteExtra(notificationId, expansionExtra)
             onActionInvoked: identifier => list.invokeAction(notificationId, identifier)
             onReplySent: text => list.sendReply(notificationId, text)

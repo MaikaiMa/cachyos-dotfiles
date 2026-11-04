@@ -14,6 +14,7 @@ Pressable {
     property bool filled: false
     property bool accent: false
     property bool background: true
+    property real radius: width / 2
     property color iconColor: filled ? Colors.primaryForeground : accent && hovered ? Colors.primary : Colors.foreground
 
     readonly property color fillColor: {
@@ -29,7 +30,7 @@ Pressable {
 
     Rectangle {
         anchors.fill: parent
-        radius: width / 2
+        radius: button.radius
         color: button.fillColor
 
         Behavior on color {
