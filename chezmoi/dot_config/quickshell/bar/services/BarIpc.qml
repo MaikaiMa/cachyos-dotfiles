@@ -24,11 +24,12 @@ Scope {
     IpcHandler {
         target: "bar"
 
+        // A bind opens a panel, so its first control takes the focus.
         function open(state: string): void {
             if (state === "hidden")
                 Shell.setHidden(true);
             else
-                Shell.open(state, Shell.ipcScreen());
+                Shell.openWithFocus(state, Shell.ipcScreen(), "first");
         }
 
         // "hidden" hides or shows the whole bar.
@@ -36,7 +37,7 @@ Scope {
             if (state === "hidden")
                 Shell.setHidden(!Shell.hidden);
             else
-                Shell.toggle(state, Shell.ipcScreen());
+                Shell.toggleWithFocus(state, Shell.ipcScreen(), "first");
         }
 
         function close(): void {
@@ -128,9 +129,10 @@ Scope {
     IpcHandler {
         target: "notifications"
 
-        // Settings scrolled to the list, as the bell's click; also while the stack shows.
+        // Settings scrolled to the list with the first row focused, the
+        // keyboard twin of the bell's click; also while the stack shows.
         function openList(): void {
-            Shell.toggle("settings", Shell.ipcScreen());
+            Shell.toggleWithFocus("settings", Shell.ipcScreen(), "notifications");
         }
 
         // The list, the rows and the blobs, nothing left counted.

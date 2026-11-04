@@ -18,10 +18,15 @@ Panel {
     implicitHeight: 2 * Theme.panelPadding + Theme.settingsGridHeight + Theme.tileGap + Theme.settingsSlidersHeight + notifications.settledHeight
 
     // The notifications indicator opens Settings for the list: newest first, on top.
-    // The rotation lock can change from a terminal, so it is read again too.
+    // A keyboard opener focuses the first row (Mod+N) or the first tile (Mod+S);
+    // a click opens with nothing focused. The rotation lock can change from a
+    // terminal, so it is read again too.
     onOpened: {
         notifications.positionAtBeginning();
         Tablet.refresh();
+        const hint = Shell.focusHint;
+        if (hint !== "" && !(hint === "notifications" && notifications.focusRow(0)))
+            focusWhenShown(wifiTile);
     }
     onClosed: notifications.reset()
 
@@ -46,10 +51,15 @@ Panel {
         height: Theme.settingsGridHeight
 
         GridTile {
+            id: wifiTile
+
             x: panel.cellX(0)
             y: 0
             width: panel.spanWidth(2)
             wide: true
+            // Shift+Tab wraps to the last notification in model order, not to
+            // the last row delegate Qt happens to know.
+            KeyNavigation.backtab: notifications.settledCount > 0 ? notifications.tail : null
             title: "Wi-Fi"
             active: Network.wifiEnabled
             iconName: Network.statusIcon
@@ -198,5 +208,7 @@ Panel {
 
         y: sliders.y + sliders.height
         width: panel.width
+        // Tab past the last row wraps to the first tile, as Qt's chain would.
+        onLeftForward: wifiTile.forceActiveFocus()
     }
 }

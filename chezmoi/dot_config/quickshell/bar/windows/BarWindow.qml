@@ -193,8 +193,10 @@ PanelWindow {
         }
 
         // Every state change hands the keys back here: a panel opens with
-        // nothing focused, and a control focused with Tab in a closed panel
-        // cannot keep Escape away from this item.
+        // nothing focused unless it takes the focus itself (Power, Theme,
+        // Wallpaper, and Settings for a keyboard opener), and a control
+        // focused with Tab in a closed panel cannot keep Escape away from
+        // this item.
         Connections {
             target: Shell
 

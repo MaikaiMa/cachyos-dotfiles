@@ -600,10 +600,42 @@ action in `primary`, labelled "Open" when the sender gives it no text.
 The right end of the pill row is kept free for a later snooze control
 (a timer icon, only while expanded). Because the app line and time are
 always there to reveal, every row has a chevron, also one without
-actions or image. One row is expanded at a time. Tab order: the row,
-its chevron, the x, then the reply field and the pills while open; the
-row is a focus scope, so Tab through its controls keeps the chevron
-shown. The icon centred on the 48 px row and the icon centred on the
+actions or image. One row is expanded at a time.
+
+*Keyboard* (decided 2026-11-04). A row is one Tab stop; its chevron and
+x are not, so a list of seven is seven presses, not twenty-one. On the
+row: Enter or Space run the main action; Right expands it and, once
+open, moves into the first pill; Left collapses it; Delete dismisses it
+and the focus moves to the next row (the previous one at the end);
+Up, Down, Home and End move between rows from anywhere inside a row,
+pills included, and Up and Down also from the reply field (Home and End
+stay with its text cursor), always skipping rows on their way out; Tab
+walks the open row's reply field and pills, then the next row, and
+Shift+Tab the previous row; Escape closes the panel. Tab and Shift+Tab
+between rows go through the list in model order, not through Qt's own
+chain, which only knows the delegates the view has made, in the order
+it made them (rows out of view were skipped and re-made rows came
+last); the two ends are explicit as well, since the chain's "previous"
+of the newest row is whichever delegate was made before it: Shift+Tab
+from the first row lands on "Clear all", Tab from "Clear all" on the
+first row, Tab from the last row (or from an open row's last pill or its
+Send button) on the Wi-Fi tile, and Shift+Tab from the Wi-Fi tile on the
+last row; each crossing is a `KeyNavigation` target on a proxy item that
+hands the focus on in model order, skipping rows on their way out. Delete
+on the only row leaves the focus on the Wi-Fi tile. The ring is drawn 1 px inside the row's edge, since the row
+clips and a ring outside it showed only at the corners. Along the pills Left and Right step, and Left from
+the first pill returns to the row, so the main pill is Right, Right,
+Enter and a secondary one Right, Right, Tab, Enter. The focused row is
+scrolled into view, and an opened row is scrolled again once it has
+grown so its pills show. The row is a focus scope, so focus inside it
+keeps the chevron shown. First focus follows the opener: Mod+N (and
+the IPC `openList`) focuses the first row, or the Wi-Fi tile when the
+list is empty, and Mod+S the Wi-Fi tile; the bell, the island and a
+blob open by click with nothing focused, so no focus ring appears for a
+pointer user, the rule the focus ring already follows. Other panels
+keep their own first-focus behaviour (Power, Theme and Wallpaper take
+it; Home, Updates and Player open unfocused). The icon centred on the
+48 px row and the icon centred on the
 expanded app-name plus summary block are the same pixel, so nothing
 slides. A sender with an empty app name (Flatpak senders such as
 Hylki) gets its desktop entry's name. Actions and the reply field exist
@@ -612,9 +644,8 @@ from history after a bar restart show neither and say nothing about
 it. Dismiss closes a live notification with reason "dismissed by user"
 and drops a historic one from the file; "Clear all" does that for
 every row. Resident notifications stay in the list after an action
-until dismissed. Still open: the first focus going to the list when it
-was opened on purpose (Mod+N, the bell, the "+N" blob), and the snooze
-control.
+until dismissed. Still open: the snooze control, and arrow keys across
+the tile grid and the sliders.
 
 **History.** `$XDG_STATE_HOME/dotfiles-bar/notifications.json`, the
 file that already holds dismissals and seen marks, becomes the history:

@@ -55,8 +55,16 @@ body wraps to at most four lines, then the image at 64 px when it is not
 already the icon, a reply field with Send when the sender asks for it
 (`hasInlineReply`; Enter sends), and the action pills, the default one
 first in `primary` and labelled "Open" when the sender gives it no
-text. The row is a `FocusScope`, so Tab through its controls keeps the
-chevron shown. A sender with an empty app name gets its desktop entry's
+text. One Tab stop per row: Right expands and then enters the pills,
+Left collapses or steps back, Delete dismisses, Up, Down, Home and End
+move between rows and Tab and Shift+Tab between rows go through the
+list in model order (`NotificationList.focusNeighbour`, the row's
+`navigator`), since Qt's chain only knows the delegates in view; the
+focused row is scrolled into view (`ensureVisible`). Mod+N focuses the first row and Mod+S the first
+tile through `Shell.focusHint`, set by the IPC openers
+(`Shell.openWithFocus`, `toggleWithFocus`) and read by the Settings
+panel as it opens; clicks open with nothing focused. A sender with an
+empty app name gets its desktop entry's
 name (`Notifications.appNameFor`). Actions and the reply exist only
 while the sender's notification is alive, so rows restored from the
 history after a bar restart show neither. The verb, an action or a
@@ -623,10 +631,11 @@ Wi-Fi, Bluetooth, Sound and Display panels, through `dms-settings`),
   panel is open, which is what Escape-to-close needs. Every state change
   hands the focus back to the window's root item, so a panel opens with
   nothing focused and Escape reaches the root from any control; Tab then
-  walks the panel's controls. Three panels then take the keys themselves:
+  walks the panel's controls. Four panels then take the keys themselves:
   Power gives them to Lock, Theme and Wallpaper to their strip, so the
-  arrow keys work at once. Keys they do not use, Escape among them, still
-  reach the root.
+  arrow keys work at once, and Settings to its first row or first tile
+  when a bind opened it (`Shell.focusHint`), never on a click. Keys they
+  do not use, Escape among them, still reach the root.
 - **Click outside.** At the bottom of the window's root item sits a
   `MouseArea` over the whole window, enabled while a panel is open; a press
   on it closes the panel. The islands are above it and keep their own input,
@@ -1557,6 +1566,10 @@ Three shapes hold for every service:
   `activate(id, identifier)` and `open(id)` (the peek's verbs; `finish(id)`
   then drops the entry unless the notification is resident), `act(id)`
   (`open` without the finish: the list animates its row out itself),
+  `defaultActionOverrides` (desktop-entry hint to the command the bar runs
+  for that sender's default action), `appNameFor(appName, desktopEntry)`
+  (the desktop entry's name for a sender with an empty app name),
+  `stampFor(timestamp)` (the time on the same calendar day, else the date),
   `isResident(id)`, `hasDefaultAction(id)`, `actionsFor(notification)`
   (`{ id, text, tone }`, the default action first with tone `accent`),
   `liveObject(id)`, `entryFor(id)`, `toggleDoNotDisturb()`,

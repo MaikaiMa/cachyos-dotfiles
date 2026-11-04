@@ -15,6 +15,8 @@ Item {
     property string accessibleName: ""
 
     readonly property alias button: submitButton
+    // Where Tab from the Send button goes, when the owner orders its own chain.
+    property Item tabTarget: null
     readonly property alias text: input.text
 
     signal submitted(string text)
@@ -94,6 +96,7 @@ Item {
 
     PillButton {
         id: submitButton
+        KeyNavigation.tab: inline.tabTarget
 
         anchors.right: parent.right
         width: inline.buttonWidth

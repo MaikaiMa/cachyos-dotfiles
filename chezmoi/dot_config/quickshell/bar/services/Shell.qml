@@ -25,6 +25,10 @@ Singleton {
     property bool hidden: false
     // The music bar is open by a now-playing peek, not by hover; its timer closes it.
     property bool peeking: false
+    // Set by a keyboard opener for the panel it opens: "first" focuses the
+    // panel's first control, "notifications" the first notification row. A
+    // click opens without it, so no focus ring appears for a pointer user.
+    property string focusHint: ""
     readonly property bool panelOpen: panelStates.includes(centreState)
     // Backspace, Alt+Left or a panel's back button returns to Settings.
     readonly property bool canGoBack: settingsChildren.includes(centreState)
@@ -87,6 +91,24 @@ Singleton {
     function close() {
         peeking = false;
         centreState = "collapsed";
+    }
+
+    // open and toggle for a keyboard opener; the hint is read by the panel
+    // as it opens and cleared once that has run.
+    function openWithFocus(state: string, screen: string, hint: string) {
+        focusHint = hint;
+        open(state, screen);
+        Qt.callLater(clearFocusHint);
+    }
+
+    function toggleWithFocus(state: string, screen: string, hint: string) {
+        focusHint = hint;
+        toggle(state, screen);
+        Qt.callLater(clearFocusHint);
+    }
+
+    function clearFocusHint() {
+        focusHint = "";
     }
 
     // Backspace, Alt+Left or the back button in a panel opened from Settings.

@@ -14,6 +14,13 @@ import qs.components
 Item {
     id: list
 
+    // Tab from the last row: the owner focuses what follows the list.
+    signal leftForward
+    // Shift+Tab from what follows the list: the owner's KeyNavigation.backtab
+    // points here, and focus landing on it goes to the last row in model
+    // order, which Qt's chain cannot do for a row the view has not made.
+    readonly property Item tail: tailProxy
+
     // Rows that are animating out; the service drops them once they are gone.
     property var leavingIds: []
     property bool clearing: false
@@ -40,9 +47,71 @@ Item {
             leavingIds = leavingIds.concat([id]);
     }
 
-    // One row expands at a time, by its chevron.
+    // One row expands at a time, by its chevron or Right; an opened row is
+    // scrolled into view once it has grown, so its pills can be seen.
     function toggleExpanded(id: string) {
         expandedId = expandedId === id ? "" : id;
+        if (expandedId !== "")
+            settleScroll.restart();
+    }
+
+    function rowIndex(id: string): int {
+        for (let i = 0; i < rows.count; i++)
+            if (rows.keyAt(i) === id)
+                return i;
+        return -1;
+    }
+
+    // Keyboard focus to the row at index, or the next one in direction that
+    // is not on its way out (a dismissed row stays in the model until its
+    // leave animation ends, and focus on it would die with it). The view
+    // shows the row first, so the delegate exists. False past either end,
+    // so a key can fall through to Qt's chain.
+    function focusLive(index: int, direction: int): bool {
+        while (index >= 0 && index < rows.count && leavingIds.includes(rows.keyAt(index)))
+            index += direction;
+        if (index < 0 || index >= rows.count)
+            return false;
+        listView.positionViewAtIndex(index, ListView.Contain);
+        Qt.callLater(() => {
+            const item = listView.itemAtIndex(index);
+            if (item)
+                item.takeFocus();
+        });
+        return true;
+    }
+
+    function focusRow(index: int): bool {
+        return focusLive(index, 1);
+    }
+
+    // Up, Down, Tab and Shift+Tab from a row.
+    function focusNeighbour(id: string, delta: int): bool {
+        return focusLive(rowIndex(id) + delta, delta);
+    }
+
+    // Shift+Tab from the first row lands on Clear all.
+    function leaveBackward() {
+        clearButton.forceActiveFocus();
+    }
+
+    function ensureVisible(id: string) {
+        const index = rowIndex(id);
+        if (index >= 0)
+            listView.positionViewAtIndex(index, ListView.Contain);
+    }
+
+    function focusEdge(toEnd: bool) {
+        focusLive(toEnd ? rows.count - 1 : 0, toEnd ? -1 : 1);
+    }
+
+    // Delete on a focused row: the focus moves to the next live row, else the
+    // previous one, else out of the list, before the row leaves.
+    function dismissFromKey(id: string) {
+        const index = rowIndex(id);
+        dismiss(id);
+        if (!focusLive(index + 1, 1) && !focusLive(index - 1, -1))
+            leftForward();
     }
 
     // The row's verb: its default action, else the app's window forward;
@@ -122,6 +191,37 @@ Item {
         refresh: true
     }
 
+    // Focus crossings into the list in model order; Qt's chain only knows the
+    // delegates the view has made, in the order it made them.
+    Item {
+        id: tailProxy
+
+        onActiveFocusChanged: {
+            if (activeFocus)
+                list.focusLive(rows.count - 1, -1);
+        }
+    }
+
+    Item {
+        id: headProxy
+
+        onActiveFocusChanged: {
+            if (activeFocus)
+                list.focusLive(0, 1);
+        }
+    }
+
+    Timer {
+        id: settleScroll
+
+        interval: Motion.growDuration + Motion.settleMargin
+        onTriggered: {
+            const index = list.rowIndex(list.expandedId);
+            if (index >= 0)
+                listView.positionViewAtIndex(index, ListView.Contain);
+        }
+    }
+
     Timer {
         id: clearTimer
 
@@ -163,6 +263,8 @@ Item {
             baseColor: "transparent"
             hoverColor: Colors.subtleFill
             enabled: !list.clearing
+            // Into the list in model order, not Qt's creation order.
+            KeyNavigation.tab: list.settledCount > 0 ? headProxy : null
             onActivated: list.clearAll()
         }
     }
@@ -181,6 +283,7 @@ Item {
 
         delegate: NotificationRow {
             width: ListView.view.width
+            navigator: list
             leaving: list.clearing || list.leavingIds.includes(notificationId)
             expanded: list.expandedId === notificationId
             onOpenRequested: list.open(notificationId)

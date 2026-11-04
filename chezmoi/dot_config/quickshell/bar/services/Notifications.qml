@@ -169,7 +169,8 @@ Singleton {
     // same calendar day, else the date.
     function stampFor(timestamp: real): string {
         const date = new Date(timestamp);
-        const today = new Date(now);
+        // `now` only ticks while alerts exist; reading it keeps the binding live.
+        const today = new Date(Math.max(now, Date.now()));
         const sameDay = date.getFullYear() === today.getFullYear() && date.getMonth() === today.getMonth() && date.getDate() === today.getDate();
         return sameDay ? Qt.formatTime(date, "HH:mm") : Qt.formatDate(date, "dd-MM-yy");
     }
