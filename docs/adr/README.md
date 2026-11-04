@@ -38,3 +38,4 @@ alternatives considered.
 - [ADR-0027: Own the bar and panels in Quickshell, keep DMS as the service layer](ADR-0027-own-the-bar-and-panels-in-quickshell-with-dms-as-service-layer.md)
 - [ADR-0028: Own the notification daemon in the bar for the Niri session](ADR-0028-own-the-notification-daemon-in-the-bar-for-the-niri-session.md)
 - [ADR-0029: Structure the own bar: primitives, service helpers and qs imports](ADR-0029-structure-the-own-bar-primitives-service-helpers-and-qs-imports.md)
+- [ADR-0030: Manage online accounts with the standalone app and route its notification](ADR-0030-manage-online-accounts-with-the-standalone-app-and-route-its-notification.md)

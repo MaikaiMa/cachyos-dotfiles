@@ -304,14 +304,32 @@ Singleton {
         scheduleSave();
     }
 
+    // Default actions the bar runs itself instead of the sender, by the
+    // sender's desktop-entry hint (its app name is translated). goa-daemon's
+    // "Account Action Required" asks GNOME Settings over D-Bus to open its
+    // online-accounts panel, and GNOME Settings refuses to start outside GNOME;
+    // the standalone accounts app opens the same panel (ADR-0030).
+    readonly property var defaultActionOverrides: ({
+            "org.gnome.goa-daemon": ["gnome-online-accounts-gtk"]
+        })
+
     // Runs one of the sender's actions; invoke() itself closes a notification
-    // that is not resident, with reason "dismissed by user".
+    // that is not resident, with reason "dismissed by user". An overridden
+    // default action runs the bar's command instead and the notification is
+    // dismissed, as the sender's own launch would have done.
     function invoke(id: string, identifier: string): bool {
         const notification = liveObject(id);
         const action = notification ? (notification.actions ?? []).find(candidate => candidate.identifier === identifier) : null;
         if (!action)
             return false;
         markSeen([id]);
+        const override = identifier === "default" ? defaultActionOverrides[notification.desktopEntry ?? ""] : undefined;
+        if (override) {
+            Quickshell.execDetached(override);
+            if (!notification.resident)
+                notification.dismiss();
+            return true;
+        }
         action.invoke();
         return true;
     }

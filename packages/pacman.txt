@@ -91,7 +91,7 @@ libsecret
 # Mail: Flatpak runtime for Hylki and GNOME Online Accounts for Google OAuth.
 flatpak
 gnome-online-accounts
-gnome-control-center # only UI that can add GNOME Online Accounts
+gnome-online-accounts-gtk # standalone UI that adds GNOME Online Accounts; GNOME Settings refuses to run under Niri
 
 # CachyOS gaming stack; equivalent to "Install Gaming packages" in CachyOS Hello.
 cachyos-gaming-meta

@@ -53,7 +53,14 @@ action as a pill (the default action first, tinted `primary`, labelled
 reply exist only while the sender's notification is alive, so rows
 restored from the history after a bar restart show neither. An action or
 a reply closes the notification with reason "dismissed by user" and its
-row leaves, unless the sender marked it resident. The x closes a live
+row leaves, unless the sender marked it resident. One default action is
+the bar's own: `Notifications.defaultActionOverrides` maps a sender's
+desktop-entry hint (its app name is translated) to a command the bar runs
+instead of the sender's action, and the notification is dismissed as if the
+sender had opened something. The only entry is `org.gnome.goa-daemon`,
+whose "Account Action Required" would
+otherwise ask GNOME Settings to open, which refuses to run under Niri; the
+bar starts `gnome-online-accounts-gtk` (ADR-0030, [mail.md](mail.md)). The x closes a live
 notification the same way and drops a historic one; "Clear all" does that
 for every row. The header count is the list length. The do not disturb
 tile is the bar's own flag (`Notifications.doNotDisturb`). The collapsed

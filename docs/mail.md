@@ -13,7 +13,7 @@ Hylki is distributed only as a signed Flatpak from the developer's remote.
 Install the runtime dependencies from the official repositories:
 
 ```fish
-sudo pacman -S --needed flatpak gnome-online-accounts gnome-control-center
+sudo pacman -S --needed flatpak gnome-online-accounts gnome-online-accounts-gtk
 ```
 
 Then install Hylki as a user Flatpak. The flatpakref adds the `hylki-origin`
@@ -68,17 +68,23 @@ connection never leaves the machine.
 ### Google through GNOME Online Accounts
 
 Hylki's official build does not ship a Google OAuth client and imports Google
-accounts from GNOME Online Accounts instead. GNOME Settings is the only user
-interface that can add such an account. It runs under Niri when it presents
-itself as GNOME:
+accounts from GNOME Online Accounts instead. The accounts are managed in the
+standalone accounts app, a launcher entry ("Online Accounts") or:
 
 ```fish
-env XDG_CURRENT_DESKTOP=GNOME gnome-control-center online-accounts
+gnome-online-accounts-gtk
 ```
 
 Add each Google account there, enable only Mail, then import the accounts in
 Hylki's account settings. Tokens are stored in the GNOME keyring, which the
-session already runs.
+session already runs. GNOME Settings, which GNOME itself uses for this panel,
+refuses to start outside GNOME and is not installed
+([ADR-0030](adr/ADR-0030-manage-online-accounts-with-the-standalone-app-and-route-its-notification.md)).
+
+When a Google token expires or the password changes, `goa-daemon` sends an
+"Account Action Required" notification. Its "Open" action in the bar starts
+the accounts app; sign in to the account again there. Google accounts go
+through the browser (OAuth), so the panel never asks for the password itself.
 
 ## Shortcuts and defaults
 

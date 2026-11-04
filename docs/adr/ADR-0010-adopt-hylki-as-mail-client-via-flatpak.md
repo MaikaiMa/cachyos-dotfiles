@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-09-21
 - Amended: 2026-09-22, the workspace was renamed to `inbox` when Blip joined it (see README, "Shell, terminal, editor and defaults").
+- Amended: 2026-11-04, `gnome-control-center` is replaced by `gnome-online-accounts-gtk` ([ADR-0030](ADR-0030-manage-online-accounts-with-the-standalone-app-and-route-its-notification.md)).
 
 ## Context
 
