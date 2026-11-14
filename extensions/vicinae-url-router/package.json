@@ -1,0 +1,48 @@
+{
+	"$schema": "https://raw.githubusercontent.com/vicinaehq/vicinae/refs/heads/main/extra/schemas/extension.json",
+	"name": "url-router",
+	"title": "URL Router",
+	"description": "Manage the url-router rules and browsers that send links to the private or work browser",
+	"categories": ["Productivity"],
+	"license": "MIT",
+	"author": "maikel",
+	"icon": "icon.png",
+	"platforms": ["Linux"],
+	"commands": [
+		{
+			"name": "route-site",
+			"title": "Route This Site",
+			"description": "Add a rule for the active browser tab or a typed address",
+			"mode": "view",
+			"keywords": ["router", "work", "werk", "private", "privé", "browser", "rule"]
+		},
+		{
+			"name": "router-rules",
+			"title": "Router Rules",
+			"description": "List, reorder, switch and remove url-router rules",
+			"mode": "view",
+			"keywords": ["router", "rules", "regels", "browser"]
+		},
+		{
+			"name": "choose-browser",
+			"title": "Choose Browser",
+			"description": "Pick the browser or profile for the private and work roles",
+			"mode": "view",
+			"keywords": ["router", "browser", "profile", "profiel", "work", "private"]
+		}
+	],
+	"scripts": {
+		"build": "vici build",
+		"dev": "vici develop",
+		"lint": "vici lint",
+		"typecheck": "tsc --noEmit"
+	},
+	"dependencies": {
+		"@vicinae/api": "0.29.1"
+	},
+	"devDependencies": {
+		"@types/node": "^24.9.2",
+		"@types/react": "^19.2.17",
+		"typescript": "^5.9.2"
+	}
+}

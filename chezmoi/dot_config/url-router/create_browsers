@@ -1,5 +1,7 @@
 # One command line per role; url-router adds the link as the last argument.
-# The line is split on whitespace, so a profile name must not contain spaces.
+# The line is split on whitespace, or only on tabs when it contains a tab, so
+# an argument with spaces is written between tabs. Choose Browser in Vicinae
+# writes this file for you.
 # A profile is just another command, for example:
 #   work=/opt/zen-browser-bin/zen-bin -P Work
 #   work=/usr/bin/chromium --profile-directory=Work

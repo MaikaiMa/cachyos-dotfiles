@@ -340,7 +340,18 @@ require_files \
 	extensions/vicinae-proton-pass/src/quick-access.tsx \
 	extensions/vicinae-proton-pass/src/items.ts \
 	extensions/vicinae-proton-pass/src/context.ts \
-	extensions/vicinae-proton-pass/src/pass-cli.ts
+	extensions/vicinae-proton-pass/src/pass-cli.ts \
+	extensions/vicinae-url-router/.gitignore \
+	extensions/vicinae-url-router/package.json \
+	extensions/vicinae-url-router/package-lock.json \
+	extensions/vicinae-url-router/tsconfig.json \
+	extensions/vicinae-url-router/assets/icon.png \
+	extensions/vicinae-url-router/src/config.ts \
+	extensions/vicinae-url-router/src/suggestions.ts \
+	extensions/vicinae-url-router/src/browsers.ts \
+	extensions/vicinae-url-router/src/route-site.tsx \
+	extensions/vicinae-url-router/src/router-rules.tsx \
+	extensions/vicinae-url-router/src/choose-browser.tsx
 
 for adr in docs/adr/ADR-*.md; do
 	adr_name=${adr##*/}

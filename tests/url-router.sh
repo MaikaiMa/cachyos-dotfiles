@@ -45,6 +45,9 @@ expect_role 'https://user:secret@example.com/a' work
 expect_role 'https://notexample.com/' private
 expect_role 'https://example.com.evil.net/' private
 expect_role 'https://github.com/me/dotfiles' private
+expect_role 'https://github.com/me' private
+expect_role 'https://github.com/me?tab=repositories' private
+expect_role 'https://github.com/meadow' work
 expect_role 'https://github.com/other/repo' work
 expect_role 'https://acme.atlassian.net/browse/ABC-12' work
 expect_role 'https://acme.atlassian.net/browse/XYZ-12' private
@@ -106,6 +109,15 @@ printf 'private=%s\n' "$fake_bin/browser" >"$config/browsers"
 run_router 'https://example.com/' 2>/dev/null
 if [ "$(cat "$calls")" != "$fake_bin/browser|https://example.com/|" ]; then
 	printf 'url-router: work fallback was %s\n' "$(cat "$calls")" >&2
+	failures=$((failures + 1))
+fi
+
+# A tab-separated command keeps an argument with spaces whole.
+printf 'private=%s\t-profile\t%s\n' "$fake_bin/browser" "/profiles/abc.Default (release)" >"$config/browsers"
+: >"$calls"
+run_router 'https://elsewhere.net/'
+if [ "$(cat "$calls")" != "$fake_bin/browser|-profile|/profiles/abc.Default (release)|https://elsewhere.net/|" ]; then
+	printf 'url-router: tab-separated launch was %s\n' "$(cat "$calls")" >&2
 	failures=$((failures + 1))
 fi
 

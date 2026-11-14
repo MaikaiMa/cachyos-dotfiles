@@ -90,6 +90,17 @@ matches() {
 	case $path in
 	$path_pattern) return 0 ;;
 	esac
+	# A pattern ending in /* also covers the page it is under: github.com/me/*
+	# matches github.com/me and github.com/me?tab=repositories.
+	case $path_pattern in
+	*/\*)
+		base=${path_pattern%/\*}
+		# shellcheck disable=SC2254
+		case $path in
+		$base | $base\?*) return 0 ;;
+		esac
+		;;
+	esac
 	return 1
 }
 
@@ -171,12 +182,18 @@ if [ -z "$command_line" ]; then
 	exit 1
 fi
 
-# The command line is split on whitespace, so a profile name must not contain
-# spaces. The link is added as one argument and never reaches a shell.
+# The command line is split on whitespace, or only on tabs when it contains
+# one, so an argument with spaces (a profile path) can be written between
+# tabs. The link is added as one argument and never reaches a shell.
+tab=$(printf '\t')
+case $command_line in
+*"$tab"*) IFS=$tab ;;
+esac
 set -f
 # shellcheck disable=SC2086
 set -- $command_line
 set +f
+unset IFS
 case ${1##*/} in
 url-router | xdg-open)
 	notify "$1 cannot be a browser in $browsers_file; it would open the link again."
