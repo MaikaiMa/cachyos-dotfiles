@@ -35,6 +35,7 @@ opens take focus. `Terminal=true` applications open in Ghostty through
 | `Mod+E` | `vicinae vicinae://launch/core/search-emojis?toggle=true` | Open or close the emoji picker. |
 | `Mod+G` | `vicinae vicinae://launch/@josephschmitt/store.raycast.gif-search/search?toggle=true` | Open or close GIF search (the Raycast-store `gif-search` extension, installed from Vicinae's store; not managed by the repository). Store extensions are addressed as `@<author>/<install directory>`, here `@josephschmitt/store.raycast.gif-search`. |
 | `Mod+Shift+Space` | `vicinae vicinae://launch/@maikel/proton-pass-quick-access/quick-access?toggle=true` | Open Proton Pass quick access: the repository's own extension in `extensions/vicinae-proton-pass`. See [Proton Pass quick access](#proton-pass-quick-access). |
+| `Mod+Shift+Alt+Space` | `1password --quick-access` | Open 1Password's quick access for the work vault (ADR-0031). `Mod+Ctrl+Space` stays free for a bookmark launcher. |
 | `Mod+I` | `vicinae vicinae://launch/@maikel/writing-tools/writing-tools?toggle=true` | Open Writing Tools for the selected text: the repository's own extension in `extensions/vicinae-writing`, built into `~/.local/share/vicinae/extensions/writing-tools`. See [docs/writing.md](writing.md). |
 
 Handy types with `wtype` on Niri (recorded in `packages/pacman.txt`). The
