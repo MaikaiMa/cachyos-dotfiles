@@ -6,6 +6,10 @@ in the private or the work browser by rule, without a prompt. See
 [ADR-0032](adr/ADR-0032-route-links-to-a-private-or-work-browser-with-an-own-url-router.md)
 for why an own script and not an existing tool.
 
+The private browser is Zen and the work browser Google Chrome, because work
+runs on Google Workspace. On a new machine chezmoi starts `browsers` with that
+pair; afterwards the choice is per machine.
+
 ## What goes through the router
 
 - `xdg-open`, and with it terminals, scripts and logins started by Claude Code.
@@ -32,7 +36,7 @@ Choose Browser in Vicinae writes that form itself.
 
 ```text
 private=/opt/zen-browser-bin/zen-bin
-work=/opt/zen-browser-bin/zen-bin -P Work
+work=/usr/bin/google-chrome-stable
 ```
 
 `rules` holds one `role pattern` line per rule. The pattern is matched against
@@ -120,7 +124,9 @@ picks the same profile by its name in `profiles.ini`; check once that it
 behaves the same before relying on two running Zen profiles.
 
 Zen's own "make Zen the default browser" check would set `zen.desktop` back as
-the handler; leave it off in Zen's settings.
+the handler; leave it off in Zen's settings. Chrome asks the same on its first
+start; decline, or `chezmoi apply` reports `mimeapps.list` as changed and
+overwriting puts the router back.
 
 ## First start and checks
 

@@ -86,3 +86,10 @@ stay hand-editable.
 - **Routing inside the Raindrop launcher only:** leaves every link from other
   applications, including logins started from a terminal, on the default
   browser.
+
+## Update 2026-11-14
+
+The work role uses Google Chrome (AUR `google-chrome`), because work runs on
+Google Workspace; the private role stays Zen. The starter `browsers` file
+names both, so a new machine routes work links to Chrome from the start. The
+choice remains one line per machine, changed with Choose Browser.

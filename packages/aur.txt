@@ -5,6 +5,11 @@
 # Proton Pass.
 1password
 
+# Google Chrome, the work browser of url-router's work role (ADR-0032): work
+# runs on Google Workspace. Not in the official repositories; this repackages
+# Google's own build.
+google-chrome
+
 # Raindrop.io desktop app for managing bookmarks; the launcher talks to the API
 # itself (docs/bookmarks.md). Upstream ships only a .deb and AppImage; this
 # repackages the official .deb.

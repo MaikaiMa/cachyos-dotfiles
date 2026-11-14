@@ -7,3 +7,4 @@
 #   work=/usr/bin/chromium --profile-directory=Work
 # chezmoi creates this file once and never overwrites it (ADR-0032).
 private=/opt/zen-browser-bin/zen-bin
+work=/usr/bin/google-chrome-stable
