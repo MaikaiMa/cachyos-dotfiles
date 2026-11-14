@@ -10,7 +10,8 @@ the layers and [ADR-0031](adr/ADR-0031-use-proton-pass-for-private-secrets-and-t
 for the split between Proton Pass and 1Password.
 
 `Mod3+P` opens Proton Pass and `Mod3+Shift+P` opens 1Password;
-`Mod+Shift+Space` is still 1Password's quick access.
+`Mod+Shift+Space` opens the Proton Pass quick access in Vicinae (see
+[docs/launcher.md](launcher.md#proton-pass-quick-access)).
 
 ## Application secrets
 

@@ -323,7 +323,16 @@ require_files \
 	extensions/vicinae-writing/src/writing-tools.tsx \
 	extensions/vicinae-writing/src/prompts.ts \
 	extensions/vicinae-writing/src/ollama.ts \
-	extensions/vicinae-writing/src/claude.ts
+	extensions/vicinae-writing/src/claude.ts \
+	extensions/vicinae-proton-pass/.gitignore \
+	extensions/vicinae-proton-pass/package.json \
+	extensions/vicinae-proton-pass/package-lock.json \
+	extensions/vicinae-proton-pass/tsconfig.json \
+	extensions/vicinae-proton-pass/assets/icon.png \
+	extensions/vicinae-proton-pass/src/quick-access.tsx \
+	extensions/vicinae-proton-pass/src/items.ts \
+	extensions/vicinae-proton-pass/src/context.ts \
+	extensions/vicinae-proton-pass/src/pass-cli.ts
 
 for adr in docs/adr/ADR-*.md; do
 	adr_name=${adr##*/}

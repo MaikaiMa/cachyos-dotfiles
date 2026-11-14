@@ -34,6 +34,7 @@ opens take focus. `Terminal=true` applications open in Ghostty through
 | `Mod+D` | `handy --toggle-transcription` | Start dictation; press again to stop and type the text into the focused window. |
 | `Mod+E` | `vicinae vicinae://launch/core/search-emojis?toggle=true` | Open or close the emoji picker. |
 | `Mod+G` | `vicinae vicinae://launch/@josephschmitt/store.raycast.gif-search/search?toggle=true` | Open or close GIF search (the Raycast-store `gif-search` extension, installed from Vicinae's store; not managed by the repository). Store extensions are addressed as `@<author>/<install directory>`, here `@josephschmitt/store.raycast.gif-search`. |
+| `Mod+Shift+Space` | `vicinae vicinae://launch/@maikel/proton-pass-quick-access/quick-access?toggle=true` | Open Proton Pass quick access: the repository's own extension in `extensions/vicinae-proton-pass`. See [Proton Pass quick access](#proton-pass-quick-access). |
 | `Mod+I` | `vicinae vicinae://launch/@maikel/writing-tools/writing-tools?toggle=true` | Open Writing Tools for the selected text: the repository's own extension in `extensions/vicinae-writing`, built into `~/.local/share/vicinae/extensions/writing-tools`. See [docs/writing.md](writing.md). |
 
 Handy types with `wtype` on Niri (recorded in `packages/pacman.txt`). The
@@ -48,6 +49,51 @@ DMS no longer records the clipboard: the managed
 `~/.config/dms/clsettings.json`, so Vicinae is the only
 clipboard history. Screenshot binds still copy to the clipboard; DMS does
 that with its own process.
+
+## Proton Pass quick access
+
+`Mod+Shift+Space` opens the repository's own extension
+`extensions/vicinae-proton-pass`, built by `scripts/build-vicinae-extensions.sh`
+into `~/.local/share/vicinae/extensions/proton-pass-quick-access`. It replaces
+1Password's quick access for the private vault (ADR-0031) and reads everything
+through `pass-cli`, so the CLI must be logged in (see
+[docs/secrets.md](secrets.md#ssh)).
+
+The list holds every active item of every vault. Items that belong to the
+active app come first: for Zen the domain of the active tab, for other apps
+the window's application name. Without a match, or once you type, it is the
+plain list. Reading the tab needs the
+[Vicinae Browser Integration](https://addons.mozilla.org/addon/vicinae/)
+add-on in Zen; with several Zen windows open the tab is ambiguous and no
+suggestion is shown.
+
+| Key | Action |
+| --- | --- |
+| `Enter` | Show the item's actions as a list, without any item data |
+| `Shift+Enter` | Open the login's website |
+| `Ctrl+B` | Open the same actions as a menu |
+| `Ctrl+U` | Copy the username, or the email when there is none |
+| `Ctrl+P` | Copy the password |
+| `Ctrl+O` | Copy the one-time code |
+| `Ctrl+R` | Refresh the items |
+
+Vicinae decides part of this. Its search field keeps `Ctrl+C` for copying
+text, so no copy action can use it, and the arrow keys never reach an action.
+In every action panel it binds `Enter` to the first action and `Shift+Enter`
+to the second, hiding the second action's own shortcut; the extension puts
+the website there, or Refresh for an item without one. The Proton Pass app
+cannot open a given item, so the extension has no action for it; `Mod3+P`
+opens the app.
+
+The copy and website actions exist for logins only; other item types are
+listed and searchable but have only Refresh. Passwords and codes are copied as
+concealed, so they stay out of the clipboard history. The list opens from a
+cache with titles, usernames, vault names and URLs only. Building that list
+needs `pass-cli item list --show-secrets`, because without it pass-cli returns
+titles only; the secrets in that output stay in memory while it is parsed and
+are never stored. The password and code that get copied are read again from
+`pass-cli` at the moment of the action. The extension forces `PROTON_PASS_LINUX_KEYRING=dbus` for its `pass-cli`
+calls, because a call with the default kernel keyring logs the CLI out.
 
 ## Colours and glass
 

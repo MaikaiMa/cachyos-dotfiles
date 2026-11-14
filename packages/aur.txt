@@ -1,11 +1,12 @@
 # AUR packages only. Prefer packages/pacman.txt whenever an official package exists.
 # One package per line; explain why it is necessary in a preceding comment.
 
-# Work password manager on Mod3+Shift+P and its quick-access shortcut (ADR-0031);
-# private secrets moved to Proton Pass.
+# Work password manager on Mod3+Shift+P (ADR-0031); private secrets moved to
+# Proton Pass.
 1password
 
-# Proton Pass CLI, whose ssh-agent is the session's SSH agent (ADR-0031).
+# Proton Pass CLI, whose ssh-agent is the session's SSH agent (ADR-0031) and
+# which the Proton Pass quick access extension reads.
 # Upstream ships only a curl | bash installer and Homebrew; this repackages the
 # checksummed release binary. Not the unrelated AUR package named pass-cli.
 proton-pass-cli-bin
