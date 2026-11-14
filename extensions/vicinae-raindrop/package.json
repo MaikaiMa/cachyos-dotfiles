@@ -1,0 +1,75 @@
+{
+	"$schema": "https://raw.githubusercontent.com/vicinaehq/vicinae/refs/heads/main/extra/schemas/extension.json",
+	"name": "raindrop-launcher",
+	"title": "Raindrop",
+	"description": "Search Raindrop.io bookmarks and open them through url-router in the private or work browser",
+	"categories": [
+		"Productivity"
+	],
+	"license": "MIT",
+	"author": "maikel",
+	"icon": "icon.png",
+	"platforms": [
+		"Linux"
+	],
+	"commands": [
+		{
+			"name": "search",
+			"title": "Raindrop",
+			"description": "Search every Raindrop.io bookmark and open it in the right browser",
+			"mode": "view",
+			"keywords": [
+				"bookmarks",
+				"bladwijzers",
+				"links",
+				"raindrop"
+			]
+		}
+	],
+	"scripts": {
+		"build": "vici build",
+		"dev": "vici develop",
+		"lint": "vici lint",
+		"typecheck": "tsc --noEmit"
+	},
+	"dependencies": {
+		"@vicinae/api": "0.29.1"
+	},
+	"devDependencies": {
+		"@types/node": "^24.9.2",
+		"@types/react": "^19.2.17",
+		"typescript": "^5.9.2"
+	},
+	"preferences": [
+		{
+			"name": "defaultScope",
+			"title": "Default on this device",
+			"description": "Which bookmarks the launcher shows when it opens; the others stay one Ctrl+P away",
+			"type": "dropdown",
+			"required": false,
+			"default": "private",
+			"data": [
+				{
+					"title": "Private",
+					"value": "private"
+				},
+				{
+					"title": "Work",
+					"value": "work"
+				},
+				{
+					"title": "All",
+					"value": "all"
+				}
+			]
+		},
+		{
+			"name": "workGroup",
+			"title": "Work group",
+			"description": "Name of the Raindrop.io sidebar group that holds the work collections",
+			"type": "textfield",
+			"required": false,
+			"default": "Werk"
+		}
+	]
+}

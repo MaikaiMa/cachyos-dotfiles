@@ -1,6 +1,7 @@
 #!/bin/sh
 # Open a link in the private or work browser by the rules in
-# ~/.config/url-router (ADR-0032). --role prints the role instead of opening.
+# ~/.config/url-router (ADR-0032). --role prints the role instead of opening;
+# --as ROLE opens the link in that role's browser regardless of the rules.
 set -eu
 
 config_dir=${URL_ROUTER_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/url-router}
@@ -8,7 +9,7 @@ browsers_file=$config_dir/browsers
 rules_file=$config_dir/rules
 
 usage() {
-	printf 'Usage: %s [--role] URL\n' "${0##*/}" >&2
+	printf 'Usage: %s [--role | --as ROLE] URL\n' "${0##*/}" >&2
 }
 
 notify() {
@@ -159,6 +160,18 @@ if [ "${1:-}" = "--role" ]; then
 	exit 0
 fi
 
+forced_role=
+if [ "${1:-}" = "--as" ]; then
+	case ${2:-} in
+	private | work) forced_role=$2 ;;
+	*)
+		usage
+		exit 2
+		;;
+	esac
+	shift 2
+fi
+
 [ "$#" -eq 1 ] || {
 	usage
 	exit 2
@@ -171,7 +184,7 @@ case $url in
 	;;
 esac
 
-role=$(role_for "$url")
+role=${forced_role:-$(role_for "$url")}
 command_line=$(browser_for "$role")
 if [ -z "$command_line" ] && [ "$role" != private ]; then
 	notify "No browser is set for $role in $browsers_file; opening in the private browser."

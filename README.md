@@ -59,6 +59,7 @@ docs/tablet.md            Z13 tablet use: keyboard detection, auto-rotation, on-
 docs/gaming.md            Steam session, greeter session list, Steam-to-Niri switch (ADR-0022, ADR-0023)
 docs/launcher.md          Vicinae launcher, clipboard history, and Handy dictation (ADR-0024)
 docs/browsers.md          URL router: links to the private or work browser by rule (ADR-0032)
+docs/bookmarks.md         Raindrop.io bookmark launcher on Mod+Ctrl+Space, opening through the URL router
 docs/writing.md           Writing Tools: fix, rewrite, and translate with Ollama, Claude on request (ADR-0026)
 docs/desktop-migration.md phased plan for the Noctalia to DMS / greetd migration (ADR-0013, ADR-0015)
 tests/                    repository validation

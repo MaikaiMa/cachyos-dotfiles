@@ -22,6 +22,7 @@ binds {
     Mod3+Shift+M                        repeat=false hotkey-overlay-title=null { spawn "flatpak" "run" "co.hyprlab.Hylki" "mailto:"; }
     Mod+Shift+Space                     repeat=false hotkey-overlay-title=null { spawn "vicinae" "vicinae://launch/@maikel/proton-pass-quick-access/quick-access?toggle=true"; }
     Mod+Shift+Alt+Space                 repeat=false hotkey-overlay-title=null { spawn "1password" "--quick-access"; }
+    Mod+Ctrl+Space                      repeat=false hotkey-overlay-title=null { spawn "vicinae" "vicinae://launch/@maikel/raindrop-launcher/search?toggle=true"; }
 
     // Own bar (docs/shell.md) and DankMaterialShell:
     Mod+Return                          hotkey-overlay-title="Home" { spawn-sh "quickshell ipc -c bar call bar toggle home"; }

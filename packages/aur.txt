@@ -5,6 +5,11 @@
 # Proton Pass.
 1password
 
+# Raindrop.io desktop app for managing bookmarks; the launcher talks to the API
+# itself (docs/bookmarks.md). Upstream ships only a .deb and AppImage; this
+# repackages the official .deb.
+raindrop
+
 # Proton Pass CLI, whose ssh-agent is the session's SSH agent (ADR-0031) and
 # which the Proton Pass quick access extension reads.
 # Upstream ships only a curl | bash installer and Homebrew; this repackages the

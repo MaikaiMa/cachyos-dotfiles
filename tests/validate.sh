@@ -267,6 +267,7 @@ require_files \
 	docs/gaming.md \
 	docs/launcher.md \
 	docs/browsers.md \
+	docs/bookmarks.md \
 	docs/writing.md \
 	dms/look.json \
 	dms/plugin_settings.json \
@@ -274,6 +275,7 @@ require_files \
 	dms/session.json \
 	scripts/bootstrap.sh \
 	scripts/check-packages.sh \
+	scripts/set-raindrop-token.sh \
 	scripts/setup-greetd.sh \
 	scripts/setup-z13-window.sh \
 	scripts/dms-apply-look.sh \
@@ -351,7 +353,14 @@ require_files \
 	extensions/vicinae-url-router/src/browsers.ts \
 	extensions/vicinae-url-router/src/route-site.tsx \
 	extensions/vicinae-url-router/src/router-rules.tsx \
-	extensions/vicinae-url-router/src/choose-browser.tsx
+	extensions/vicinae-url-router/src/choose-browser.tsx \
+	extensions/vicinae-raindrop/.gitignore \
+	extensions/vicinae-raindrop/package.json \
+	extensions/vicinae-raindrop/package-lock.json \
+	extensions/vicinae-raindrop/tsconfig.json \
+	extensions/vicinae-raindrop/assets/icon.png \
+	extensions/vicinae-raindrop/src/raindrop.ts \
+	extensions/vicinae-raindrop/src/search.tsx
 
 for adr in docs/adr/ADR-*.md; do
 	adr_name=${adr##*/}

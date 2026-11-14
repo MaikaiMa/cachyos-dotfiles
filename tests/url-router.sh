@@ -121,6 +121,25 @@ if [ "$(cat "$calls")" != "$fake_bin/browser|-profile|/profiles/abc.Default (rel
 	failures=$((failures + 1))
 fi
 
+# --as opens in the given role regardless of the rules.
+printf 'private=%s --private-flag\nwork=%s -P Work\n' "$fake_bin/browser" "$fake_bin/browser" >"$config/browsers"
+: >"$calls"
+CALLS_FILE=$calls URL_ROUTER_CONFIG_DIR=$config sh "$router" --as work 'https://elsewhere.net/'
+if [ "$(cat "$calls")" != "$fake_bin/browser|-P|Work|https://elsewhere.net/|" ]; then
+	printf 'url-router: --as work launch was %s\n' "$(cat "$calls")" >&2
+	failures=$((failures + 1))
+fi
+: >"$calls"
+CALLS_FILE=$calls URL_ROUTER_CONFIG_DIR=$config sh "$router" --as private 'https://example.com/'
+if [ "$(cat "$calls")" != "$fake_bin/browser|--private-flag|https://example.com/|" ]; then
+	printf 'url-router: --as private launch was %s\n' "$(cat "$calls")" >&2
+	failures=$((failures + 1))
+fi
+if CALLS_FILE=$calls URL_ROUTER_CONFIG_DIR=$config sh "$router" --as other 'https://example.com/' 2>/dev/null; then
+	printf '%s\n' 'url-router: an unknown --as role was accepted' >&2
+	failures=$((failures + 1))
+fi
+
 # A link that looks like an option is refused.
 printf 'private=%s\n' "$fake_bin/browser" >"$config/browsers"
 : >"$calls"

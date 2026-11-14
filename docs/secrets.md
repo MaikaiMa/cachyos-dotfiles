@@ -13,7 +13,8 @@ for the split between Proton Pass and 1Password.
 `Mod+Shift+Space` opens the Proton Pass quick access in Vicinae (see
 [docs/launcher.md](launcher.md#proton-pass-quick-access)) and
 `Mod+Shift+Alt+Space` 1Password's own quick access. Space binds are the
-search launchers: the modifier says what is searched, Shift means passwords.
+search launchers: the modifier says what is searched, Shift means passwords
+and Ctrl bookmarks.
 
 ## Application secrets
 
