@@ -1,6 +1,6 @@
 [Default Applications]
-x-scheme-handler/http=zen.desktop
-x-scheme-handler/https=zen.desktop
+x-scheme-handler/http=url-router.desktop
+x-scheme-handler/https=url-router.desktop
 x-scheme-handler/chrome=zen.desktop
 text/html=zen.desktop
 application/x-extension-htm=zen.desktop
@@ -25,8 +25,8 @@ x-scheme-handler/mailto=co.hyprlab.Hylki.desktop
 x-scheme-handler/mid=co.hyprlab.Hylki.desktop
 
 [Added Associations]
-x-scheme-handler/http=zen.desktop;
-x-scheme-handler/https=zen.desktop;
+x-scheme-handler/http=url-router.desktop;zen.desktop;
+x-scheme-handler/https=url-router.desktop;zen.desktop;
 x-scheme-handler/chrome=zen.desktop;
 text/html=zen.desktop;
 application/x-extension-htm=zen.desktop;

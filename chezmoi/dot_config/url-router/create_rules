@@ -1,0 +1,10 @@
+# role pattern, one rule per line; the first match wins and a link without a
+# match opens in the private browser. Patterns match host/path without the
+# scheme; the host is lower-case and without www.
+#   work     example.com                   the domain and its subdomains
+#   work     *.atlassian.net/browse/ABC-*  a glob on the host, then on the path
+#   private  github.com/your-name/*        an exception above a broader rule
+#   work     github.com/your-org/*
+#   re:work  ^([a-z]+\.)?example\.org/(portal|admin)/
+# This file stays on this machine: chezmoi creates it once and never
+# overwrites it, so client domains never reach the repository (ADR-0032).

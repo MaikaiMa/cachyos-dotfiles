@@ -174,6 +174,10 @@ require_files \
 	chezmoi/dot_config/gamescope/xbindkeysrc \
 	chezmoi/dot_config/niri/config.kdl \
 	chezmoi/dot_config/niri/cfg/*.kdl \
+	chezmoi/dot_local/bin/executable_url-router \
+	chezmoi/dot_local/share/applications/url-router.desktop.tmpl \
+	chezmoi/dot_config/url-router/create_browsers \
+	chezmoi/dot_config/url-router/create_rules \
 	chezmoi/dot_local/bin/executable_focus-or-spawn \
 	chezmoi/dot_local/bin/executable_sync-z13-window-color \
 	chezmoi/dot_local/bin/executable_wallpaper-favorites \
@@ -212,6 +216,7 @@ require_files \
 	chezmoi/dot_config/xdg-terminals.list \
 	chezmoi/dot_gitconfig \
 	chezmoi/dot_config/environment.d/10-ssh-agent.conf \
+	chezmoi/dot_config/environment.d/20-browser.conf \
 	chezmoi/private_dot_ssh/private_config \
 	chezmoi/dot_config/git/allowed_signers
 
@@ -245,6 +250,7 @@ require_files \
 	docs/adr/ADR-0026-local-first-writing-tools-with-ollama-and-claude-on-request.md \
 	docs/adr/ADR-0027-own-the-bar-and-panels-in-quickshell-with-dms-as-service-layer.md \
 	docs/adr/ADR-0031-use-proton-pass-for-private-secrets-and-the-ssh-agent.md \
+	docs/adr/ADR-0032-route-links-to-a-private-or-work-browser-with-an-own-url-router.md \
 	docs/mail.md \
 	docs/secrets.md \
 	docs/maintenance.md \
@@ -260,6 +266,7 @@ require_files \
 	docs/tablet.md \
 	docs/gaming.md \
 	docs/launcher.md \
+	docs/browsers.md \
 	docs/writing.md \
 	dms/look.json \
 	dms/plugin_settings.json \
@@ -298,6 +305,7 @@ require_files \
 	tests/vicinae-settings.sh \
 	tests/fish-docs.sh \
 	tests/focus-or-spawn.sh \
+	tests/url-router.sh \
 	tests/setup-greetd.sh \
 	tests/setup-z13-window.sh \
 	tests/sync-z13-window-color.sh \
@@ -424,6 +432,7 @@ fish -n tests/*.fish chezmoi/dot_config/fish/config.fish chezmoi/dot_config/fish
 tests/fish-docs.sh
 
 shellcheck chezmoi/dot_local/bin/executable_focus-or-spawn \
+	chezmoi/dot_local/bin/executable_url-router \
 	chezmoi/dot_local/bin/executable_sync-z13-window-color \
 	chezmoi/dot_local/bin/executable_wallpaper-favorites \
 	chezmoi/dot_local/bin/executable_xwayland-scaled \
@@ -440,6 +449,7 @@ shellcheck chezmoi/dot_local/bin/executable_focus-or-spawn \
 
 shfmt -d scripts/*.sh tests/*.sh \
 	chezmoi/dot_local/bin/executable_focus-or-spawn \
+	chezmoi/dot_local/bin/executable_url-router \
 	chezmoi/dot_local/bin/executable_sync-z13-window-color \
 	chezmoi/dot_local/bin/executable_wallpaper-favorites \
 	chezmoi/dot_local/bin/executable_xwayland-scaled \
@@ -468,6 +478,7 @@ tests/matugen-templates.sh
 tests/dms-clipboard-settings.sh
 tests/vicinae-settings.sh
 tests/focus-or-spawn.sh
+tests/url-router.sh
 tests/setup-greetd.sh
 tests/setup-z13-window.sh
 tests/sync-z13-window-color.sh

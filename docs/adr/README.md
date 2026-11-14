@@ -40,3 +40,4 @@ alternatives considered.
 - [ADR-0029: Structure the own bar: primitives, service helpers and qs imports](ADR-0029-structure-the-own-bar-primitives-service-helpers-and-qs-imports.md)
 - [ADR-0030: Manage online accounts with the standalone app and route its notification](ADR-0030-manage-online-accounts-with-the-standalone-app-and-route-its-notification.md)
 - [ADR-0031: Use Proton Pass for private secrets and the SSH agent](ADR-0031-use-proton-pass-for-private-secrets-and-the-ssh-agent.md)
+- [ADR-0032: Route links to a private or work browser with an own URL router](ADR-0032-route-links-to-a-private-or-work-browser-with-an-own-url-router.md)

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=URL Router
+Comment=Open links in the private or work browser by rule (ADR-0032)
+Exec={{ .chezmoi.homeDir }}/.local/bin/url-router %u
+Icon=web-browser
+Terminal=false
+NoDisplay=true
+StartupNotify=true
+MimeType=x-scheme-handler/http;x-scheme-handler/https;
+Categories=Network;WebBrowser;

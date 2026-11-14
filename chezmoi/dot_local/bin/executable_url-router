@@ -1,0 +1,186 @@
+#!/bin/sh
+# Open a link in the private or work browser by the rules in
+# ~/.config/url-router (ADR-0032). --role prints the role instead of opening.
+set -eu
+
+config_dir=${URL_ROUTER_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/url-router}
+browsers_file=$config_dir/browsers
+rules_file=$config_dir/rules
+
+usage() {
+	printf 'Usage: %s [--role] URL\n' "${0##*/}" >&2
+}
+
+notify() {
+	printf 'url-router: %s\n' "$1" >&2
+	if command -v notify-send >/dev/null 2>&1; then
+		notify-send --app-name="URL router" "URL router" "$1" >/dev/null 2>&1 || true
+	fi
+}
+
+lower() {
+	printf '%s' "$1" | tr '[:upper:]' '[:lower:]'
+}
+
+# Prints host/path for http(s) links the way a browser reads them: tabs and
+# line breaks removed, a backslash ending the host like a slash, the host
+# lower-cased without userinfo, port, trailing dot and a leading www., the
+# path and query kept, the fragment dropped. Prints nothing for anything else.
+subject_of() {
+	url=$(printf '%s' "$1" | tr -d '\t\r\n')
+	case $url in
+	[Hh][Tt][Tt][Pp]://* | [Hh][Tt][Tt][Pp][Ss]://*) ;;
+	*) return 0 ;;
+	esac
+	rest=${url#*://}
+	authority=${rest%%[/\\?#]*}
+	path=${rest#"$authority"}
+	path=$(printf '%s' "${path%%#*}" | tr '\134' '/')
+	host=${authority##*@}
+	case $host in
+	\[*) host=${host%%]*}] ;;
+	*) host=${host%%:*} ;;
+	esac
+	host=$(lower "$host")
+	host=${host%.}
+	host=${host#www.}
+	[ -n "$host" ] || return 0
+	case $path in
+	/*) ;;
+	*) path=/$path ;;
+	esac
+	printf '%s%s\n' "$host" "$path"
+}
+
+# A pattern's host part only ever matches the host and its path part only the
+# path, so a * in one cannot reach into the other.
+matches() {
+	pattern=$1
+	host=${2%%/*}
+	path=/${2#*/}
+	host_pattern=${pattern%%/*}
+	host_pattern=$(lower "$host_pattern")
+	host_pattern=${host_pattern#www.}
+	case $pattern in
+	*/*) path_pattern=/${pattern#*/} ;;
+	*) path_pattern= ;;
+	esac
+	case $host_pattern in
+	*\** | *\?* | *\[*)
+		# The pattern is a shell glob on purpose.
+		# shellcheck disable=SC2254
+		case $host in
+		$host_pattern) ;;
+		*) return 1 ;;
+		esac
+		;;
+	*)
+		if [ -n "$path_pattern" ]; then
+			[ "$host" = "$host_pattern" ] || return 1
+		else
+			case $host in
+			"$host_pattern" | *."$host_pattern") ;;
+			*) return 1 ;;
+			esac
+		fi
+		;;
+	esac
+	[ -n "$path_pattern" ] || return 0
+	# shellcheck disable=SC2254
+	case $path in
+	$path_pattern) return 0 ;;
+	esac
+	return 1
+}
+
+role_for() {
+	subject=$(subject_of "$1")
+	if [ -z "$subject" ] || [ ! -r "$rules_file" ]; then
+		printf 'private\n'
+		return 0
+	fi
+	while read -r role pattern _ || [ -n "$role" ]; do
+		role=$(printf '%s' "$role" | tr -d '\r')
+		pattern=$(printf '%s' "$pattern" | tr -d '\r')
+		case $role in
+		'' | \#*) continue ;;
+		esac
+		[ -n "$pattern" ] || continue
+		case $role in
+		re:*)
+			role=${role#re:}
+			if printf '%s\n' "$subject" | grep -Eq -e "$pattern"; then
+				printf '%s\n' "$role"
+				return 0
+			fi
+			;;
+		*)
+			if matches "$pattern" "$subject"; then
+				printf '%s\n' "$role"
+				return 0
+			fi
+			;;
+		esac
+	done <"$rules_file"
+	printf 'private\n'
+}
+
+browser_for() {
+	[ -r "$browsers_file" ] || return 0
+	while IFS= read -r line || [ -n "$line" ]; do
+		line=$(printf '%s' "$line" | tr -d '\r')
+		case $line in
+		"$1="*)
+			printf '%s\n' "${line#"$1="}"
+			return 0
+			;;
+		esac
+	done <"$browsers_file"
+}
+
+if [ "${1:-}" = "--role" ]; then
+	shift
+	[ "$#" -eq 1 ] || {
+		usage
+		exit 2
+	}
+	role_for "$1"
+	exit 0
+fi
+
+[ "$#" -eq 1 ] || {
+	usage
+	exit 2
+}
+url=$1
+case $url in
+-*)
+	notify "Refusing a link that starts with -: $url"
+	exit 2
+	;;
+esac
+
+role=$(role_for "$url")
+command_line=$(browser_for "$role")
+if [ -z "$command_line" ] && [ "$role" != private ]; then
+	notify "No browser is set for $role in $browsers_file; opening in the private browser."
+	command_line=$(browser_for private)
+fi
+if [ -z "$command_line" ]; then
+	notify "No private browser is set in $browsers_file."
+	exit 1
+fi
+
+# The command line is split on whitespace, so a profile name must not contain
+# spaces. The link is added as one argument and never reaches a shell.
+set -f
+# shellcheck disable=SC2086
+set -- $command_line
+set +f
+case ${1##*/} in
+url-router | xdg-open)
+	notify "$1 cannot be a browser in $browsers_file; it would open the link again."
+	exit 1
+	;;
+esac
+exec "$@" "$url"

@@ -1,0 +1,7 @@
+# One command line per role; url-router adds the link as the last argument.
+# The line is split on whitespace, so a profile name must not contain spaces.
+# A profile is just another command, for example:
+#   work=/opt/zen-browser-bin/zen-bin -P Work
+#   work=/usr/bin/chromium --profile-directory=Work
+# chezmoi creates this file once and never overwrites it (ADR-0032).
+private=/opt/zen-browser-bin/zen-bin

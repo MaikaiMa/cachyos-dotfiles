@@ -58,6 +58,7 @@ docs/editor.md            Neovim with LazyVim: first start, plugin updates, colo
 docs/tablet.md            Z13 tablet use: keyboard detection, auto-rotation, on-screen keyboard, power key
 docs/gaming.md            Steam session, greeter session list, Steam-to-Niri switch (ADR-0022, ADR-0023)
 docs/launcher.md          Vicinae launcher, clipboard history, and Handy dictation (ADR-0024)
+docs/browsers.md          URL router: links to the private or work browser by rule (ADR-0032)
 docs/writing.md           Writing Tools: fix, rewrite, and translate with Ollama, Claude on request (ADR-0026)
 docs/desktop-migration.md phased plan for the Noctalia to DMS / greetd migration (ADR-0013, ADR-0015)
 tests/                    repository validation
@@ -287,6 +288,13 @@ GNOME Keyring provides the Secret Service, Proton Pass holds private secrets
 and runs the SSH agent that also signs commits, and 1Password holds work
 secrets. Setup and the one-time login are in [docs/secrets.md](docs/secrets.md);
 see ADR-0012 and ADR-0031.
+
+## Browsers
+
+Links from other applications go through `url-router`, the default handler
+for `http` and `https`, which opens each one in the private or work browser
+by rule. Roles, rules and switching browsers are in
+[docs/browsers.md](docs/browsers.md); see ADR-0032.
 
 ## Mail
 
