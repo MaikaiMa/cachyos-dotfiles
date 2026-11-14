@@ -249,7 +249,7 @@ Restart the shell with the managed Fish function:
 dms-reset
 ```
 
-Niri has four named workspaces: `inbox` (mail, ChatGPT, Blip), `browse` (Zen,
+Niri has four named workspaces: `inbox` (mail, Blip), `browse` (Zen,
 Firefox), `code` (terminals, Zed, Meld, Claude) and `game` (Steam, Heroic,
 Lutris, Goverlay and their games); the file manager and viewers open on the
 current workspace.

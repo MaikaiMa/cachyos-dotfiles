@@ -35,12 +35,6 @@ Singleton {
     // is_dynamic_target, is_active, pid, pw_node_id}; pid and pw_node_id may be null.
     property var casts: []
 
-    // Web apps whose app_id matches no desktop file id; value is an icon name.
-    // ChatGPT's desktop file is chatgpt.desktop with Icon=chatgpt (/usr/share/pixmaps).
-    property var iconOverrides: ({
-            "Chatgpt": "chatgpt"
-        })
-
     // Read by iconFor, so bindings that call it update once the desktop files are scanned.
     readonly property int desktopEntryCount: DesktopEntries.applications.values.length
 
@@ -82,9 +76,6 @@ Singleton {
         const fallback = "application-x-executable";
         if (desktopEntryCount < 0)
             return fallback;
-        const override = iconOverrides[appId];
-        if (override)
-            return Quickshell.iconPath(override, fallback);
         const entry = DesktopEntries.byId(appId) ?? DesktopEntries.heuristicLookup(appId);
         return Quickshell.iconPath(entry ? entry.icon : "", fallback);
     }

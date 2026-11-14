@@ -27,10 +27,10 @@ window-rule {
     open-on-workspace "code"
 }
 
-// Mail, the general-purpose assistant and Blip (file transfer; its X11 class is
-// MainKt): things that arrive and want an answer.
+// Mail and Blip (file transfer; its X11 class is MainKt): things that arrive
+// and want an answer.
 window-rule {
-    match app-id=r#"^(co\.hyprlab\.Hylki|Chatgpt|MainKt)$"#
+    match app-id=r#"^(co\.hyprlab\.Hylki|MainKt)$"#
     open-on-workspace "inbox"
 }
 

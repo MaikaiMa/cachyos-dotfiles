@@ -39,7 +39,7 @@ Current coverage:
 | --- | --- |
 | Hunspell dictionaries | Dutch and US English package prerequisites |
 | Enchant applications | Dictionary access; language selection remains app-specific |
-| ChatGPT/Codex and other Electron apps | No verified language configuration deployed |
+| Electron apps | No verified language configuration deployed |
 | Global spelling-language shortcut | Not implemented; apps do not share a universal setting |
 
 Where supported, enable Dutch and English simultaneously in the application's
@@ -57,16 +57,7 @@ For each future managed application:
 
 Do not import complete application profiles: they can contain account details,
 tokens, browsing state, and machine-specific data. Do not automatically rewrite
-a running application's preferences. The ChatGPT Linux app resets an attempted
-`["en-GB", "nl-NL"]` spelling-language preference to `["en-GB"]` at startup,
-even when the valid Dutch Chromium dictionary is installed. Treat that profile
-edit as a disproven integration rather than a supported configuration.
-
-ChatGPT Desktop version `26.911.61220` exposes only "Learn Spelling" for a
-misspelled word, without a language selector. Starting it with Dutch `LANG`,
-`LANGUAGE`, and `LC_ALL` values plus `--lang=nl` did not activate Dutch
-spellchecking either. These findings apply to that Linux preview version; test
-again before introducing an integration for a later release.
+a running application's preferences.
 
 Background: [ArchWiki language checking](https://wiki.archlinux.org/title/Language_checking)
 and [Electron spelling support](https://www.electronjs.org/docs/latest/tutorial/spellchecker).
