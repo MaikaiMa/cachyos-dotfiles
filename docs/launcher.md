@@ -72,28 +72,53 @@ suggestion is shown.
 | `Enter` | Show the item's actions as a list, without any item data |
 | `Shift+Enter` | Open the login's website |
 | `Ctrl+B` | Open the same actions as a menu |
-| `Ctrl+U` | Copy the username, or the email when there is none |
-| `Ctrl+P` | Copy the password |
-| `Ctrl+O` | Copy the one-time code |
+| `Ctrl+P` | Filter the list by item type (Vicinae's search filter) |
+| `Ctrl+X` | Primary copy |
+| `Ctrl+Shift+X` | Secondary copy |
+| `Ctrl+Alt+X` | Tertiary copy |
 | `Ctrl+R` | Refresh the items |
 
-Vicinae decides part of this. Its search field keeps `Ctrl+C` for copying
-text, so no copy action can use it, and the arrow keys never reach an action.
-In every action panel it binds `Enter` to the first action and `Shift+Enter`
-to the second, hiding the second action's own shortcut; the extension puts
-the website there, or Refresh for an item without one. The Proton Pass app
-cannot open a given item, so the extension has no action for it; `Mod3+P`
-opens the app.
+What the copy keys copy depends on the item type. The primary copy exists for
+every type and always does something, at worst report that the field is
+empty; a later field that is empty has no action, and its key then does
+nothing. The exception is a custom item without text fields, which has no copy
+action; a custom field holding a one-time code is not offered. A custom field
+is matched by position and name at the moment of the copy, so after an edit on
+another device it reports empty instead of copying a different field until
+the list is refreshed.
 
-The copy and website actions exist for logins only; other item types are
-listed and searchable but have only Refresh. Passwords and codes are copied as
-concealed, so they stay out of the clipboard history. The list opens from a
-cache with titles, usernames, vault names and URLs only. Building that list
-needs `pass-cli item list --show-secrets`, because without it pass-cli returns
-titles only; the secrets in that output stay in memory while it is parsed and
-are never stored. The password and code that get copied are read again from
-`pass-cli` at the moment of the action. The extension forces `PROTON_PASS_LINUX_KEYRING=dbus` for its `pass-cli`
-calls, because a call with the default kernel keyring logs the CLI out.
+| Type | `Ctrl+X` | `Ctrl+Shift+X` | `Ctrl+Alt+X` | Only in the action list |
+| --- | --- | --- | --- | --- |
+| Login | username, or the email when there is none | password | one-time code | |
+| Alias | alias address | | | |
+| Note | note text | | | |
+| Wi-Fi | password | network name | | |
+| Credit card | card number | security code | expiration date | cardholder name, PIN |
+| Identity | full name | email | phone | address |
+| SSH key | public key | | | |
+| Custom | first field | second field | third field | the other fields |
+
+Vicinae decides part of this. Its launcher passes `Ctrl+A`, `Ctrl+C`,
+`Ctrl+V` and `Ctrl+Z` straight to the search field (a fixed list in
+`launcher-window.cpp`), so no action can use them, and unmodified keys such as
+the arrows are always text input. In every action panel it binds `Enter` to
+the first action and `Shift+Enter` to the second, hiding the second action's
+own shortcut; the extension puts the website there, or Refresh for an item
+without one. The Proton Pass app cannot open a given item, so the extension
+has no action for it; `Mod3+P` opens the app. The private key of an SSH key
+item is never offered: it is served by the SSH agent.
+
+Everything is copied as concealed, so nothing from Proton Pass reaches the
+clipboard history. The list opens from a cache with titles, login usernames,
+vault names, URLs and the names of the copyable fields only. Building that
+list needs `pass-cli item list --show-secrets`, because without it pass-cli
+returns titles only; the secrets in that output stay in memory while it is
+parsed and are never stored. A copied value is read again from `pass-cli` at
+the moment of the action. The list refreshes in the background each time it
+opens and only re-renders when something changed; a copy stops a refresh that
+is still running, so the copy does not wait for it. The extension forces
+`PROTON_PASS_LINUX_KEYRING=dbus` for its `pass-cli` calls, because a call with
+the default kernel keyring logs the CLI out.
 
 ## Colours and glass
 

@@ -13,11 +13,12 @@ import {
 } from "@vicinae/api";
 import { useEffect, useMemo, useState } from "react";
 import { type Context, readContext } from "./context";
-import { type Entry, type ItemType, loadEntries, readPassword, readTotp } from "./items";
+import { type Entry, type ItemType, loadEntries, readField } from "./items";
 import { NotLoggedInError } from "./pass-cli";
 
 const cache = new Cache();
-const CACHE_KEY = "entries-v1";
+const CACHE_KEY = "entries-v3";
+for (const stale of ["entries-v1", "entries-v2"]) cache.remove(stale);
 
 const TYPE_ICONS: Record<ItemType, Icon> = {
 	Login: Icon.Key,
@@ -40,6 +41,24 @@ const TYPE_NAMES: Record<ItemType, string> = {
 	SshKey: "SSH key",
 	Custom: "Custom",
 };
+
+const TYPE_FILTERS: { type: ItemType; title: string }[] = [
+	{ type: "Login", title: "Logins" },
+	{ type: "Alias", title: "Aliases" },
+	{ type: "Note", title: "Notes" },
+	{ type: "CreditCard", title: "Cards" },
+	{ type: "Identity", title: "Identities" },
+	{ type: "Wifi", title: "Wi-Fi" },
+	{ type: "SshKey", title: "SSH Keys" },
+	{ type: "Custom", title: "Custom" },
+];
+
+const ALL_TYPES = "all";
+
+// A copy stops the background refresh, because parsing and re-rendering the
+// full item list would hold up the copy; a successful copy closes the window,
+// otherwise Ctrl+R refreshes.
+let refreshing: AbortController | undefined;
 
 type ItemAction = {
 	id: string;
@@ -64,10 +83,18 @@ function webAddress(url: string): string {
 	return url.includes("://") ? url : `https://${url}`;
 }
 
-async function copySecret(read: () => Promise<string>, done: string): Promise<void> {
+// Everything is copied concealed, so nothing from Proton Pass reaches the
+// clipboard history.
+async function copyField(entry: Entry, key: string, title: string): Promise<void> {
+	refreshing?.abort();
 	try {
-		await Clipboard.copy(await read(), { concealed: true });
-		await showHUD(done);
+		const value = await readField(entry, key);
+		if (value === undefined) {
+			await showToast({ style: Toast.Style.Failure, title: `${title} is empty` });
+			return;
+		}
+		await Clipboard.copy(value, { concealed: true });
+		await showHUD(`${title} copied`);
 	} catch (error) {
 		await showFailure(error);
 	}
@@ -81,51 +108,33 @@ async function showFailure(error: unknown): Promise<void> {
 	});
 }
 
+const COPY_SHORTCUTS: Keyboard.Shortcut[] = [
+	{ modifiers: ["ctrl"], key: "x" },
+	{ modifiers: ["ctrl", "shift"], key: "x" },
+	{ modifiers: ["ctrl", "alt"], key: "x" },
+];
+
 function actionsFor(entry: Entry, refresh: () => void): ItemAction[] {
 	const actions: ItemAction[] = [];
-	if (entry.type === "Login") {
-		if (entry.urls.length > 0) {
-			const url = webAddress(entry.urls[0]);
-			actions.push({
-				id: "browser",
-				title: "Open in Browser",
-				icon: Icon.Link,
-				label: "Shift+Enter",
-				run: () => open(url),
-			});
-		}
-		if (entry.account) {
-			const account = entry.account;
-			actions.push({
-				id: "account",
-				title: "Copy Username or Email",
-				icon: Icon.Person,
-				shortcut: { modifiers: ["ctrl"], key: "u" },
-				run: async () => {
-					await Clipboard.copy(account);
-					await showHUD("Copied");
-				},
-			});
-		}
-		if (entry.hasPassword) {
-			actions.push({
-				id: "password",
-				title: "Copy Password",
-				icon: Icon.Key,
-				shortcut: { modifiers: ["ctrl"], key: "p" },
-				run: () => copySecret(() => readPassword(entry), "Password copied"),
-			});
-		}
-		if (entry.hasTotp) {
-			actions.push({
-				id: "totp",
-				title: "Copy One-Time Code",
-				icon: Icon.Fingerprint,
-				shortcut: { modifiers: ["ctrl"], key: "o" },
-				run: () => copySecret(() => readTotp(entry), "One-time code copied"),
-			});
-		}
+	if (entry.urls.length > 0) {
+		const url = webAddress(entry.urls[0]);
+		actions.push({
+			id: "browser",
+			title: "Open in Browser",
+			icon: Icon.Link,
+			label: "Shift+Enter",
+			run: () => open(url),
+		});
 	}
+	entry.fields.forEach((field) => {
+		actions.push({
+			id: `copy-${field.key}`,
+			title: `Copy ${field.title}`,
+			icon: Icon.CopyClipboard,
+			shortcut: COPY_SHORTCUTS[field.slot],
+			run: () => copyField(entry, field.key, field.title),
+		});
+	});
 	actions.push({
 		id: "refresh",
 		title: "Refresh Items",
@@ -198,7 +207,7 @@ function EntryItem({ entry, refresh }: { entry: Entry; refresh: () => void }) {
 			icon={TYPE_ICONS[entry.type] ?? Icon.Box}
 			keywords={[entry.account ?? "", entry.vault, ...entry.urls].filter(Boolean)}
 			accessories={[
-				entry.type === "Login" ? { text: entry.urls[0]?.replace(/^https?:\/\/(www\.)?/, "").split("/")[0] } : { tag: TYPE_NAMES[entry.type] },
+				entry.type === "Login" ? { text: entry.urls[0]?.replace(/^https?:\/\/(www\.)?/, "").split("/")[0] } : { tag: TYPE_NAMES[entry.type] ?? entry.type },
 				{ text: entry.vault },
 			]}
 			actions={<EntryActionPanel entry={entry} actions={actions} />}
@@ -221,28 +230,40 @@ export default function QuickAccess() {
 
 	useEffect(() => {
 		let current = true;
+		const controller = new AbortController();
+		refreshing = controller;
 		setLoading(true);
-		loadEntries()
+		loadEntries(controller.signal)
 			.then((fresh) => {
 				if (!current) return;
-				cache.set(CACHE_KEY, JSON.stringify(fresh));
-				setEntries(fresh);
 				setNotLoggedIn(false);
+				const serialized = JSON.stringify(fresh);
+				if (serialized === cache.get(CACHE_KEY)) return;
+				cache.set(CACHE_KEY, serialized);
+				setEntries(fresh);
 			})
 			.catch((error) => {
-				if (!current) return;
+				if (!current || controller.signal.aborted) return;
 				if (error instanceof NotLoggedInError) setNotLoggedIn(true);
 				void showFailure(error);
 			})
 			.finally(() => current && setLoading(false));
 		return () => {
 			current = false;
+			controller.abort();
 		};
 	}, [generation]);
 
+	const [typeFilter, setTypeFilter] = useState(ALL_TYPES);
+	const visible = useMemo(
+		() => (entries ?? []).filter((entry) => typeFilter === ALL_TYPES || entry.type === typeFilter),
+		[entries, typeFilter],
+	);
+	const presentTypes = useMemo(() => new Set((entries ?? []).map((entry) => entry.type)), [entries]);
+
 	const suggested = useMemo(
-		() => (context && entries && searchText === "" ? entries.filter(context.matches) : []),
-		[context, entries, searchText],
+		() => (context && searchText === "" ? visible.filter(context.matches) : []),
+		[context, visible, searchText],
 	);
 
 	if (notLoggedIn && !entries) {
@@ -263,6 +284,14 @@ export default function QuickAccess() {
 			filtering
 			onSearchTextChange={setSearchText}
 			searchBarPlaceholder="Search Proton Pass"
+			searchBarAccessory={
+				<List.Dropdown tooltip="Item type" value={typeFilter} onChange={setTypeFilter}>
+					<List.Dropdown.Item title="All Items" value={ALL_TYPES} icon={Icon.Box} />
+					{TYPE_FILTERS.filter(({ type }) => presentTypes.has(type)).map(({ type, title }) => (
+						<List.Dropdown.Item key={type} title={title} value={type} icon={TYPE_ICONS[type]} />
+					))}
+				</List.Dropdown>
+			}
 		>
 			{suggested.length > 0 && (
 				<List.Section title={`For ${context?.label}`}>
@@ -272,7 +301,7 @@ export default function QuickAccess() {
 				</List.Section>
 			)}
 			<List.Section title={suggested.length > 0 ? "All Items" : undefined}>
-				{(entries ?? []).map((entry) => (
+				{visible.map((entry) => (
 					<EntryItem key={`${entry.shareId}/${entry.id}`} entry={entry} refresh={refresh} />
 				))}
 			</List.Section>

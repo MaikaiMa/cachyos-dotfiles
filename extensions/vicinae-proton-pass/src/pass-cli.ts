@@ -25,15 +25,19 @@ export function parseJson<T>(output: string): T {
 	}
 }
 
-export function passCli(args: string[]): Promise<string> {
+export function passCli(args: string[], signal?: AbortSignal): Promise<string> {
 	return new Promise((resolve, reject) => {
 		execFile(
 			"pass-cli",
 			args,
-			{ env: environment, maxBuffer: 256 * 1024 * 1024, timeout: 60_000 },
+			{ env: environment, maxBuffer: 256 * 1024 * 1024, timeout: 60_000, signal },
 			(error, stdout, stderr) => {
 				if (!error) {
 					resolve(stdout);
+					return;
+				}
+				if (signal?.aborted) {
+					reject(signal.reason);
 					return;
 				}
 				if (/authenticated client|pass-cli login|no session/i.test(stderr)) {
