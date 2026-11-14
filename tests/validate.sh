@@ -44,6 +44,8 @@ require_files \
 	chezmoi/.chezmoiremove \
 	chezmoi/dot_config/chezmoi/chezmoi.toml.tmpl \
 	chezmoi/dot_config/systemd/user/default.target.wants/symlink_protonmail-bridge.service \
+	chezmoi/dot_config/systemd/user/default.target.wants/symlink_proton-pass-ssh-agent.service \
+	chezmoi/dot_config/systemd/user/proton-pass-ssh-agent.service \
 	chezmoi/dot_config/systemd/user/niri.service.wants/symlink_dms.service \
 	chezmoi/dot_config/systemd/user/niri.service.wants/symlink_app-com.mitchellh.ghostty.service \
 	chezmoi/dot_config/systemd/user/default.target.wants/symlink_wallpaper-favorites.path \
@@ -242,6 +244,7 @@ require_files \
 	docs/adr/ADR-0025-guard-system-updates-with-a-helper-behind-the-dms-updater.md \
 	docs/adr/ADR-0026-local-first-writing-tools-with-ollama-and-claude-on-request.md \
 	docs/adr/ADR-0027-own-the-bar-and-panels-in-quickshell-with-dms-as-service-layer.md \
+	docs/adr/ADR-0031-use-proton-pass-for-private-secrets-and-the-ssh-agent.md \
 	docs/mail.md \
 	docs/secrets.md \
 	docs/maintenance.md \

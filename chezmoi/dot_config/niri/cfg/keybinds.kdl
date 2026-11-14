@@ -14,7 +14,8 @@ binds {
     Mod3+Shift+C                        repeat=false hotkey-overlay-title=null { spawn "zeditor" "--new"; }
     Mod3+E                              repeat=false hotkey-overlay-title=null { spawn-sh "exec \"$HOME/.local/bin/focus-or-spawn\" org.gnome.Nautilus nautilus"; }
     Mod3+Shift+E                        repeat=false hotkey-overlay-title=null { spawn "nautilus" "--new-window"; }
-    Mod3+P                              repeat=false hotkey-overlay-title=null { spawn-sh "exec \"$HOME/.local/bin/focus-or-spawn\" com.onepassword.OnePassword 1password"; }
+    Mod3+P                              repeat=false hotkey-overlay-title=null { spawn-sh "exec \"$HOME/.local/bin/focus-or-spawn\" proton-pass proton-pass"; }
+    Mod3+Shift+P                        repeat=false hotkey-overlay-title=null { spawn-sh "exec \"$HOME/.local/bin/focus-or-spawn\" com.onepassword.OnePassword 1password"; }
     Mod3+A                              repeat=false hotkey-overlay-title=null { spawn-sh "exec \"$HOME/.local/bin/focus-or-spawn\" com.anthropic.Claude claude-desktop"; }
     Mod3+Shift+A                        repeat=false hotkey-overlay-title=null { spawn "claude-desktop" "claude://code/new?source=desktop_action"; }
     Mod3+M                              repeat=false hotkey-overlay-title=null { spawn-sh "exec \"$HOME/.local/bin/focus-or-spawn\" co.hyprlab.Hylki flatpak run co.hyprlab.Hylki"; }

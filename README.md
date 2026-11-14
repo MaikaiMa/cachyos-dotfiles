@@ -213,7 +213,7 @@ The repository pins DMS's look and plugin settings (see
 the Ghostty and fallback Alacritty configurations, Zed settings, the Neovim
 (LazyVim) configuration, the default-application handlers in `mimeapps.list`,
 and a `.gitconfig` that uses the GitHub CLI as credential helper and signs
-commits and tags with the SSH key from 1Password. Git identity is not managed; set it per repository or
+commits and tags with the SSH key from Proton Pass. Git identity is not managed; set it per repository or
 locally.
 
 Ghostty is the terminal on `Mod3+Return`; Alacritty stays installed as an
@@ -283,9 +283,10 @@ uses to read desktop entries, rejects `\$` escapes in Exec.
 
 ## Secrets
 
-GNOME Keyring provides the Secret Service, the 1Password agent provides SSH,
-and commits are signed with the SSH key from 1Password. Setup and the one-time
-GitHub step are in [docs/secrets.md](docs/secrets.md); see ADR-0012.
+GNOME Keyring provides the Secret Service, Proton Pass holds private secrets
+and runs the SSH agent that also signs commits, and 1Password holds work
+secrets. Setup and the one-time login are in [docs/secrets.md](docs/secrets.md);
+see ADR-0012 and ADR-0031.
 
 ## Mail
 

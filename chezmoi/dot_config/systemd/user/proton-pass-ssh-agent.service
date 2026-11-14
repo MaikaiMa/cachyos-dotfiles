@@ -1,0 +1,13 @@
+[Unit]
+Description=Proton Pass SSH agent on ~/.ssh/proton-pass-agent.sock (ADR-0031)
+Documentation=https://protonpass.github.io/pass-cli/commands/ssh-agent
+
+[Service]
+ExecStart=/usr/bin/pass-cli ssh-agent start --socket-path %h/.ssh/proton-pass-agent.sock
+# Until the first pass-cli login the agent exits; keep retrying so it comes up
+# without a manual restart once the login is done.
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target

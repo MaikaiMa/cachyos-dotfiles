@@ -1,6 +1,7 @@
 # ADR-0012: Use GNOME Keyring and 1Password for secrets
 
-- Status: Accepted
+- Status: Accepted; the SSH agent, commit signing and private passwords are
+  superseded by [ADR-0031](ADR-0031-use-proton-pass-for-private-secrets-and-the-ssh-agent.md) (2026-11-14)
 - Date: 2026-09-21
 
 ## Context

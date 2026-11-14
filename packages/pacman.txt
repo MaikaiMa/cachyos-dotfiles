@@ -71,6 +71,7 @@ firefox # backup browser, opens on the browse workspace (niri rules.kdl)
 meld # diff tool, opens on the code workspace (niri rules.kdl)
 ghostty # terminal, Mod3+Return; opens on the code workspace (niri rules.kdl)
 claude-desktop # Claude Desktop, Mod3+A keybind
+proton-pass # private password manager, Mod3+P keybind (ADR-0031)
 
 # Terminal editor: Neovim with LazyVim (ADR-0018); Zed stays the main editor.
 neovim

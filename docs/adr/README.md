@@ -39,3 +39,4 @@ alternatives considered.
 - [ADR-0028: Own the notification daemon in the bar for the Niri session](ADR-0028-own-the-notification-daemon-in-the-bar-for-the-niri-session.md)
 - [ADR-0029: Structure the own bar: primitives, service helpers and qs imports](ADR-0029-structure-the-own-bar-primitives-service-helpers-and-qs-imports.md)
 - [ADR-0030: Manage online accounts with the standalone app and route its notification](ADR-0030-manage-online-accounts-with-the-standalone-app-and-route-its-notification.md)
+- [ADR-0031: Use Proton Pass for private secrets and the SSH agent](ADR-0031-use-proton-pass-for-private-secrets-and-the-ssh-agent.md)
