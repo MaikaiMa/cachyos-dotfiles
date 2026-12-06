@@ -27,12 +27,15 @@ fail() {
 # shellcheck disable=SC2016
 printf '%s\n' '#!/bin/sh' \
 	'printf "rclone %s\n" "$*" >>"$CALLS"' \
-	'case $1 in listremotes) printf "%s\n" "${REMOTES-proton:}" ;; esac' >"$fake_bin/rclone"
+	'case $1 in listremotes) printf "%s\n" "${REMOTES-proton:}" ;; esac' \
+	'prev=; for arg; do [ "$prev" != --filter-from ] || cp "$arg" "$SCOPE"; prev=$arg; done' \
+	'case "$*" in *--dry-run*--use-json-log*) printf "%s\n" "{\"skipped\":\"delete\",\"object\":\"Artist/Album (2001)/cover.jpg\"}" ;; esac' >"$fake_bin/rclone"
 chmod +x "$fake_bin/rclone"
 
 run_helper() {
 	: >"$calls"
-	MUSIC_SYNC_SOURCE=$library MUSIC_SYNC_LOGS=$logs PATH=$fake_bin:$PATH CALLS=$calls sh "$helper" "$@"
+	MUSIC_SYNC_SOURCE=$library MUSIC_SYNC_LOGS=$logs PATH=$fake_bin:$PATH CALLS=$calls SCOPE=$test_dir/scope \
+		sh "$helper" "$@"
 }
 
 run_helper </dev/null >/dev/null
@@ -49,6 +52,20 @@ grep -q "^rclone copy --checksum --dry-run $logs proton:Music/.riplogs$" "$calls
 
 run_helper --mirror </dev/null >/dev/null 2>&1 && fail '--mirror without a terminal must refuse.'
 ! grep -q '^rclone sync' "$calls" || fail 'A refused --mirror must not run rclone sync.'
+
+if command -v script >/dev/null 2>&1; then
+	mkdir -p "$library/Artist/Album (2001)" "$library/A [b]/C*" "$library/.rip-staging/X"
+	: >"$calls"
+	printf '%s\n' delete |
+		MUSIC_SYNC_SOURCE=$library MUSIC_SYNC_LOGS=$logs PATH=$fake_bin:$PATH CALLS=$calls SCOPE=$test_dir/scope \
+			script -qec "sh '$helper' --mirror" /dev/null >"$test_dir/out" 2>&1 || true
+	grep -q "  delete Artist/Album (2001)/cover.jpg" "$test_dir/out" || fail '--mirror must list what it would delete.'
+	printf '%s\n' '- .*' '- .*/**' '+ /A \[b\]/C\*/**' '+ /Artist/Album (2001)/**' '- **' |
+		cmp -s - "$test_dir/scope" || fail '--mirror must limit rclone to the local album folders.'
+	grep -q "^rclone sync --checksum --filter-from .* --backup-dir proton:Music/.deleted/[0-9-]* $library proton:Music/CD$" "$calls" ||
+		fail '--mirror must sync only the local albums, with a backup folder.'
+	rm -rf "${library:?}/Artist" "${library:?}/A [b]" "${library:?}/.rip-staging"
+fi
 
 REMOTES='other:' run_helper </dev/null >/dev/null 2>&1 && fail 'A missing remote must fail.'
 ! grep -q '^rclone copy' "$calls" || fail 'A missing remote must not copy.'

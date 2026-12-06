@@ -284,8 +284,10 @@ music-sync
 ```
 
 `music-sync` runs `rclone copy --checksum` from `~/Music` to
-`proton:Music/CD`. It never deletes on Drive: a folder renamed locally
-leaves its old copy on Drive. It compares SHA-1 checksums because Proton
+`proton:Music/CD`: it uploads only files that are new or whose contents
+changed, so retagged tracks, new genres, lyrics and covers go up with a
+plain `music-sync`. It never deletes on Drive: a file or folder removed or
+renamed locally leaves its old copy on Drive. It compares SHA-1 checksums because Proton
 Drive keeps no modification times and a tag edit can keep the file size the
 same, so it reads the whole library on every run. Preview first with:
 
@@ -293,18 +295,21 @@ same, so it reads the whole library on every run. Preview first with:
 music-sync --dry-run
 ```
 
-To also remove files on Drive that no longer exist locally:
+To also remove files on Drive that no longer exist locally, such as a track
+that beets renamed after a retag:
 
 ```fish
 music-sync --mirror
 ```
 
-`--mirror` makes a dry run, lists every file it would delete, and continues
-only after typing `delete`. Deleted files are moved to
-`proton:Music/.deleted/<date>/`, not destroyed; empty that folder in Proton
-Drive once you are sure. Never use `--mirror` before the existing collection
-is in the local library: with an incomplete `~/Music` it would move most
-of the collection on Drive to the backup folder.
+`--mirror` only looks inside the album folders that exist in `~/Music`
+(`Artist/Album (Year)`): albums that are only on Drive, also other albums
+of the same artist, stay untouched. It makes a dry run, lists every file it
+would delete, and continues only after typing `delete`. Deleted files are
+moved to `proton:Music/.deleted/<date>/`, not destroyed; empty that folder
+in Proton Drive once you are sure. A whole album folder that was renamed
+locally, for example after a corrected year, is not in scope: delete its
+old name on Drive by hand.
 
 The `proton` rclone remote is the one set up for the Proton Drive mount; see
 [proton-drive.md](proton-drive.md). `music-sync` does not use the mount.

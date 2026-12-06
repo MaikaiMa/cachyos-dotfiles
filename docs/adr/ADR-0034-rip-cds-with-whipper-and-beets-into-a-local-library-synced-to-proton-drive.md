@@ -88,7 +88,9 @@ both sides support SHA-1.
 Removing remote files is a separate, explicit `music-sync --mirror`: it runs
 `rclone sync` as a dry run first, lists what would be deleted, asks for a
 typed confirmation, and moves deleted files to a dated folder under
-`proton:Music/.deleted` instead of destroying them.
+`proton:Music/.deleted` instead of destroying them. (Amended 2026-12-06: it
+only deletes inside album folders that exist locally, so albums that live
+only on Drive are safe while the library is incomplete.)
 
 ### Rip status and logs
 
@@ -123,7 +125,7 @@ player. (Added 2026-12-06.)
   about a minute of disk reads at the current size.
 - The existing 60 albums are not in the beets library yet. Bringing them in
   means copying them to `~/Music` and importing them with beets, which
-  may rename folders; until then `--mirror` must not be used.
+  may rename folders; `--mirror` does not clean up a renamed album folder.
 - The drive offset must be found once per drive before the first rip.
 
 ## Alternatives considered

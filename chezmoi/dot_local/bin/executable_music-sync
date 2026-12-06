@@ -1,7 +1,8 @@
 #!/bin/sh
 # Push the local music library to Proton Drive (ADR-0034, docs/music.md).
-# Copies by default and never deletes on Drive; --mirror deletes only after a
-# dry run and a typed confirmation, into a dated backup folder.
+# Copies by default and never deletes on Drive; --mirror deletes only inside
+# the album folders that exist locally, after a dry run and a typed
+# confirmation, into a dated backup folder.
 set -eu
 
 source_dir=${MUSIC_SYNC_SOURCE:-$HOME/Music}
@@ -19,9 +20,10 @@ Copies new and changed files from ~/Music to proton:Music/CD, and the
 whipper rip logs to proton:Music/.riplogs. Nothing on Proton Drive is deleted.
 
   --dry-run  show what would be copied, change nothing
-  --mirror   also delete files on Drive that are gone locally, after a dry
-             run and confirmation; deleted files move to proton:Music/.deleted
-             (rip logs are only ever copied)
+  --mirror   also delete files on Drive that are gone locally, but only
+             inside the album folders that exist in ~/Music; albums that
+             are only on Drive stay untouched. Asks first; deleted files
+             move to proton:Music/.deleted (rip logs are only ever copied)
 EOF
 }
 
@@ -67,6 +69,17 @@ copy_logs() {
 	rclone copy --checksum "$@" "$log_dir" "$log_remote"
 }
 
+# rclone deletes only what its filters include, so --mirror lists the local
+# Artist/Album folders; a folder renamed locally leaves its old name on Drive.
+album_filter() {
+	printf '%s\n' '- .*' '- .*/**'
+	find "$source_dir" -mindepth 2 -maxdepth 2 -type d ! -path '*/.*' | sort |
+		while IFS= read -r album; do
+			printf '+ /%s/**\n' "$(printf '%s' "${album#"$source_dir"/}" | sed 's/[][\\*?{}]/\\&/g')"
+		done
+	printf '%s\n' '- **'
+}
+
 case $mode in
 copy)
 	rclone copy "$@" "$source_dir" "$remote"
@@ -78,7 +91,11 @@ dry-run)
 	;;
 mirror)
 	[ -t 0 ] || die "--mirror asks for confirmation and needs a terminal."
-	plan=$(rclone sync --checksum --exclude '.*' --exclude '.*/**' --dry-run \
+	scope=$(mktemp)
+	trap 'rm -f "$scope"' EXIT
+	album_filter >"$scope"
+	grep -q '^+ ' "$scope" || die "$source_dir holds no album folders; nothing to mirror."
+	plan=$(rclone sync --checksum --filter-from "$scope" --dry-run \
 		--use-json-log --log-level NOTICE "$source_dir" "$remote" 2>&1) ||
 		die "the dry run failed:
 $plan"
@@ -97,7 +114,7 @@ $plan"
 	printf '%s' 'Type "delete" to continue: '
 	IFS= read -r answer || answer=
 	[ "$answer" = delete ] || die "cancelled; nothing changed."
-	rclone sync "$@" --backup-dir "$backup" "$source_dir" "$remote"
+	rclone sync --checksum --filter-from "$scope" --progress --backup-dir "$backup" "$source_dir" "$remote"
 	copy_logs --progress
 	;;
 esac
