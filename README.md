@@ -66,6 +66,7 @@ docs/proton-drive.md      Proton Drive: official CLI and an rclone mount on ~/Pr
 docs/music.md             music CDs: rip-cd with whipper and beets into ~/Music, music-sync to Proton Drive (ADR-0034)
 docs/writing.md           Writing Tools: fix, rewrite, and translate with Ollama, Claude on request (ADR-0026)
 docs/music-genres.md      genre vocabulary and rules for the CD library; plan for the existing albums
+docs/anytype.md           Anytype for the CD collection: anytype-cd and the MCP server on its local API (ADR-0035)
 docs/desktop-migration.md phased plan for the Noctalia to DMS / greetd migration (ADR-0013, ADR-0015)
 tests/                    repository validation
 ```
@@ -317,6 +318,10 @@ sidecars through `music-lrc`), genres and the AccurateRip result per track
 (`music-riptag`); `music-sync` copies the library and the rip logs to Proton
 Drive. The drive offset is set once per drive;
 see [docs/music.md](docs/music.md) and ADR-0034.
+
+The CD collection is also kept in Anytype, which `anytype-cd` and the
+Anytype MCP server in Claude Code read and change through the desktop app's
+local API; see [docs/anytype.md](docs/anytype.md) and ADR-0035.
 
 ## Mail
 

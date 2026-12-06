@@ -1,0 +1,291 @@
+#!/bin/sh
+# Read and add items of one Anytype type (the CD collection) through the
+# desktop app's local API (ADR-0035, docs/anytype.md). The type's properties
+# are read from Anytype, so values are built by their format instead of a
+# schema fixed here. The API key comes from GNOME Keyring.
+set -eu
+
+api_url=${ANYTYPE_URL:-http://127.0.0.1:31009}
+api_version=2025-11-08
+config=${ANYTYPE_CD_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/anytype-cd/config}
+
+usage() {
+	cat <<'EOF'
+Usage: anytype-cd spaces
+       anytype-cd types [SPACE]
+       anytype-cd use SPACE TYPE
+       anytype-cd schema
+       anytype-cd list
+       anytype-cd add [--force] [--new-tags] NAME [PROPERTY=VALUE ...]
+
+Talks to the running Anytype app on 127.0.0.1:31009.
+
+  spaces    list spaces as id and name
+  types     list the types of SPACE (default: the chosen space) as key and name
+  use       choose the space (id or name) and type (key or name) to work on
+  schema    list the chosen type's properties as key, format and name
+  list      print every item of the chosen type as one JSON object per line
+  add       create an item named NAME; PROPERTY is a key from schema.
+            Select values are tag names, multi-select values are
+            comma-separated tag names, dates are YYYY-MM-DD, checkboxes
+            true or false.
+            --force     add even when an item with this name exists
+            --new-tags  create missing select tags instead of failing
+EOF
+}
+
+die() {
+	printf 'anytype-cd: %s\n' "$1" >&2
+	exit 1
+}
+
+case ${1-} in
+spaces | types | use | schema | list | add) command=$1 ;;
+-h | --help)
+	usage
+	exit 0
+	;;
+*)
+	usage >&2
+	exit 2
+	;;
+esac
+shift
+
+for tool in curl jq secret-tool; do
+	command -v "$tool" >/dev/null 2>&1 || die "$tool is not installed (packages/pacman.txt)."
+done
+key=$(secret-tool lookup service anytype-api 2>/dev/null) || key=
+[ -n "$key" ] || die 'no API key in GNOME Keyring; run scripts/set-anytype-key.sh.'
+
+work_dir=$(mktemp -d)
+trap 'rm -rf "$work_dir"' EXIT HUP INT TERM
+
+# Prints the response body. The key reaches curl through a config on stdin,
+# never as an argument.
+api() {
+	method=$1
+	path=$2
+	body=${3-}
+	attempt=0
+	while :; do
+		set -- -s -o "$work_dir/response" -w '%{http_code}' --config - \
+			-H "Anytype-Version: $api_version" -X "$method"
+		[ -z "$body" ] || set -- "$@" -H 'Content-Type: application/json' --data-binary "$body"
+		status=$(printf 'header = "Authorization: Bearer %s"\n' "$key" |
+			curl "$@" "$api_url$path") || status=000
+		case $status in
+		2??)
+			cat "$work_dir/response"
+			return 0
+			;;
+		429)
+			attempt=$((attempt + 1))
+			[ "$attempt" -lt 5 ] || die 'Anytype keeps rate limiting; try again in a minute.'
+			sleep 2
+			;;
+		000) die "nothing answers on $api_url; start Anytype and log in." ;;
+		401 | 403) die 'Anytype rejected the API key; run scripts/set-anytype-key.sh.' ;;
+		*)
+			message=$(jq -r '.message // empty' "$work_dir/response" 2>/dev/null) || message=
+			die "Anytype answered $status to $method $path${message:+: $message}"
+			;;
+		esac
+	done
+}
+
+# Prints the data of every page as one JSON array.
+api_all() {
+	offset=0
+	: >"$work_dir/pages"
+	while :; do
+		case $2 in
+		*\?*) separator='&' ;;
+		*) separator='?' ;;
+		esac
+		page=$(api "$1" "$2${separator}offset=$offset&limit=100" "${3-}")
+		printf '%s\n' "$page" | jq -c '.data[]' >>"$work_dir/pages"
+		[ "$(printf '%s\n' "$page" | jq -r '.pagination.has_more // false')" = true ] || break
+		offset=$((offset + 100))
+	done
+	jq -s . "$work_dir/pages"
+}
+
+config_value() {
+	if [ -f "$config" ]; then
+		sed -n "s/^$1=//p" "$config" | tail -n 1
+	fi
+}
+
+space=${ANYTYPE_SPACE:-$(config_value space)}
+type_key=${ANYTYPE_TYPE:-$(config_value type)}
+
+require_target() {
+	[ -n "$space" ] && [ -n "$type_key" ] ||
+		die 'no space and type chosen yet; run anytype-cd use SPACE TYPE.'
+}
+
+# Prints the chosen type as JSON.
+chosen_type() {
+	types=$(api_all GET "/v1/spaces/$space/types")
+	found=$(printf '%s\n' "$types" | jq -c --arg key "$type_key" 'map(select(.key == $key)) | first // empty')
+	[ -n "$found" ] || die "the space has no type '$type_key'; see anytype-cd types."
+	printf '%s\n' "$found"
+}
+
+case $command in
+spaces)
+	[ $# -eq 0 ] || die 'spaces takes no arguments.'
+	spaces=$(api_all GET /v1/spaces)
+	printf '%s\n' "$spaces" | jq -r '.[] | [.id, .name] | @tsv'
+	;;
+types)
+	[ $# -le 1 ] || die 'types takes at most one space.'
+	if [ $# -eq 1 ]; then
+		spaces=$(api_all GET /v1/spaces)
+		space=$(printf '%s\n' "$spaces" | jq -r --arg want "$1" \
+			'map(select(.id == $want or .name == $want)) | first | .id // empty')
+		[ -n "$space" ] || die "no space '$1'; see anytype-cd spaces."
+	fi
+	[ -n "$space" ] || die 'name a space, or choose one with anytype-cd use.'
+	types=$(api_all GET "/v1/spaces/$space/types")
+	printf '%s\n' "$types" | jq -r '.[] | select(.archived != true) | [.key, .name] | @tsv'
+	;;
+use)
+	[ $# -eq 2 ] || die 'use takes a space and a type.'
+	spaces=$(api_all GET /v1/spaces)
+	space_match=$(printf '%s\n' "$spaces" | jq -c --arg want "$1" \
+		'map(select(.id == $want or .name == $want))')
+	[ "$(printf '%s\n' "$space_match" | jq length)" -eq 1 ] ||
+		die "'$1' does not name exactly one space; see anytype-cd spaces."
+	space=$(printf '%s\n' "$space_match" | jq -r '.[0].id')
+	types=$(api_all GET "/v1/spaces/$space/types")
+	type_match=$(printf '%s\n' "$types" | jq -c --arg want "$2" \
+		'map(select(.archived != true and (.key == $want or .name == $want)))')
+	[ "$(printf '%s\n' "$type_match" | jq length)" -eq 1 ] ||
+		die "'$2' does not name exactly one type; see anytype-cd types '$1'."
+	type_key=$(printf '%s\n' "$type_match" | jq -r '.[0].key')
+	mkdir -p "$(dirname -- "$config")"
+	printf 'space=%s\ntype=%s\n' "$space" "$type_key" >"$config"
+	printf 'Using %s in %s.\n' "$(printf '%s\n' "$type_match" | jq -r '.[0].name')" \
+		"$(printf '%s\n' "$space_match" | jq -r '.[0].name')"
+	;;
+schema)
+	[ $# -eq 0 ] || die 'schema takes no arguments.'
+	require_target
+	type_json=$(chosen_type)
+	printf '%s\n' "$type_json" | jq -r '.properties[]? | [.key, .format, .name] | @tsv'
+	;;
+list)
+	[ $# -eq 0 ] || die 'list takes no arguments.'
+	require_target
+	type_json=$(chosen_type)
+	keys=$(printf '%s\n' "$type_json" | jq -c '[.properties[]?.key]')
+	body=$(jq -cn --arg type "$type_key" '{types: [$type]}')
+	items=$(api_all POST "/v1/spaces/$space/search" "$body")
+	printf '%s\n' "$items" | jq -c --argjson keys "$keys" '
+		def value:
+			if .format == "select" then .select.name
+			elif .format == "multi_select" then [.multi_select[]?.name]
+			else .[.format] end;
+		.[] | {id, name} + ([.properties[]? | select(.key as $k | $keys | index($k))
+			| {(.key): value}] | add // {})'
+	;;
+add)
+	force=false
+	new_tags=false
+	while [ $# -gt 0 ]; do
+		case $1 in
+		--force) force=true ;;
+		--new-tags) new_tags=true ;;
+		--) shift && break ;;
+		-*) die "unknown option $1." ;;
+		*) break ;;
+		esac
+		shift
+	done
+	[ $# -ge 1 ] && [ -n "$1" ] || die 'add needs a name.'
+	name=$1
+	shift
+	require_target
+	type_json=$(chosen_type)
+	properties=$(printf '%s\n' "$type_json" | jq -c '[.properties[]?]')
+
+	if [ "$force" = false ]; then
+		body=$(jq -cn --arg type "$type_key" --arg name "$name" '{types: [$type], query: $name}')
+		matches=$(api_all POST "/v1/spaces/$space/search" "$body")
+		existing=$(printf '%s\n' "$matches" | jq -r --arg name "$name" \
+			'map(select((.name | ascii_downcase) == ($name | ascii_downcase))) | first | .id // empty')
+		[ -z "$existing" ] || die "'$name' already exists ($existing); add --force to add it again."
+	fi
+
+	# Prints the tag key for a tag name, creating the tag with --new-tags.
+	tag_key() {
+		tags=$(api_all GET "/v1/spaces/$space/properties/$2/tags")
+		found=$(printf '%s\n' "$tags" | jq -r --arg name "$3" \
+			'map(select((.name | ascii_downcase) == ($name | ascii_downcase))) | first | .key // empty')
+		if [ -z "$found" ]; then
+			[ "$new_tags" = true ] || die "$1 has no tag '$3' (existing: $(printf '%s\n' "$tags" |
+				jq -r 'map(.name) | join(", ")')); add --new-tags to create it."
+			created=$(api POST "/v1/spaces/$space/properties/$2/tags" \
+				"$(jq -cn --arg name "$3" '{name: $name, color: "grey"}')")
+			found=$(printf '%s\n' "$created" | jq -r '.tag.key')
+		fi
+		printf '%s\n' "$found"
+	}
+
+	: >"$work_dir/values"
+	for pair; do
+		case $pair in
+		*=*) ;;
+		*) die "'$pair' is not PROPERTY=VALUE." ;;
+		esac
+		property=${pair%%=*}
+		value=${pair#*=}
+		definition=$(printf '%s\n' "$properties" | jq -c --arg key "$property" 'map(select(.key == $key)) | first // empty')
+		[ -n "$definition" ] || die "the type has no property '$property'; see anytype-cd schema."
+		format=$(printf '%s\n' "$definition" | jq -r .format)
+		property_id=$(printf '%s\n' "$definition" | jq -r .id)
+		case $format in
+		text | url | email | phone | date)
+			jq -cn --arg key "$property" --arg format "$format" --arg value "$value" \
+				'{key: $key, ($format): $value}' >>"$work_dir/values"
+			;;
+		number)
+			jq -cn --arg key "$property" --arg value "$value" '{key: $key, number: ($value | tonumber)}' \
+				>>"$work_dir/values" 2>/dev/null || die "$property needs a number, not '$value'."
+			;;
+		checkbox)
+			case $value in
+			true | yes) checked=true ;;
+			false | no) checked=false ;;
+			*) die "$property needs true or false, not '$value'." ;;
+			esac
+			jq -cn --arg key "$property" --argjson value "$checked" '{key: $key, checkbox: $value}' >>"$work_dir/values"
+			;;
+		select)
+			tag=$(tag_key "$property" "$property_id" "$value")
+			jq -cn --arg key "$property" --arg tag "$tag" '{key: $key, select: $tag}' >>"$work_dir/values"
+			;;
+		multi_select)
+			: >"$work_dir/tags"
+			rest=$value,
+			while [ -n "$rest" ]; do
+				item=${rest%%,*}
+				rest=${rest#*,}
+				item=$(printf '%s' "$item" | sed 's/^ *//; s/ *$//')
+				[ -z "$item" ] || tag_key "$property" "$property_id" "$item" >>"$work_dir/tags"
+			done
+			jq -cn --arg key "$property" --rawfile tags "$work_dir/tags" \
+				'{key: $key, multi_select: ($tags | split("\n") | map(select(. != "")))}' >>"$work_dir/values"
+			;;
+		*) die "$property is a $format property, which anytype-cd cannot set." ;;
+		esac
+	done
+
+	body=$(jq -c -s --arg type "$type_key" --arg name "$name" \
+		'{type_key: $type, name: $name, properties: .}' "$work_dir/values")
+	created=$(api POST "/v1/spaces/$space/objects" "$body")
+	printf 'Added %s (%s).\n' "$name" "$(printf '%s\n' "$created" | jq -r '.object.id')"
+	;;
+esac

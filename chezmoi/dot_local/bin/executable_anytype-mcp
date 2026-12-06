@@ -1,0 +1,29 @@
+#!/bin/sh
+# Start the official Anytype MCP server over stdio with the API key from GNOME
+# Keyring (ADR-0035, docs/anytype.md). Registered once in Claude Code at user
+# scope; the key never lands in ~/.claude.json.
+set -eu
+
+# Bump both together: the MCP release and the API version it is tested with.
+package=@anyproto/anytype-mcp@2.0.3
+api_version=2025-11-08
+
+die() {
+	printf 'anytype-mcp: %s\n' "$1" >&2
+	exit 1
+}
+
+for tool in secret-tool jq npx; do
+	command -v "$tool" >/dev/null 2>&1 || die "$tool is not installed (packages/pacman.txt)."
+done
+
+key=$(secret-tool lookup service anytype-api 2>/dev/null) || key=
+[ -n "$key" ] || die 'no API key in GNOME Keyring; run scripts/set-anytype-key.sh.'
+
+OPENAPI_MCP_HEADERS=$(jq -cn --arg key "$key" --arg version "$api_version" \
+	'{Authorization: ("Bearer " + $key), "Anytype-Version": $version}')
+export OPENAPI_MCP_HEADERS
+unset key
+[ -z "${ANYTYPE_URL-}" ] || export ANYTYPE_API_BASE_URL="$ANYTYPE_URL"
+
+exec npx -y "$package"

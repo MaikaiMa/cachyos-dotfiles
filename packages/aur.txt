@@ -15,6 +15,11 @@ google-chrome
 # repackages the official .deb.
 raindrop
 
+# Anytype, the household and CD collection store until it is replaced; its
+# local API feeds anytype-cd and the MCP server (ADR-0035, docs/anytype.md).
+# Not in the official repositories; this installs upstream's own AppImage.
+anytype-bin
+
 # Proton Pass CLI, whose ssh-agent is the session's SSH agent (ADR-0031) and
 # which the Proton Pass quick access extension reads.
 # Upstream ships only a curl | bash installer and Homebrew; this repackages the

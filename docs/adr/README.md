@@ -43,3 +43,4 @@ alternatives considered.
 - [ADR-0032: Route links to a private or work browser with an own URL router](ADR-0032-route-links-to-a-private-or-work-browser-with-an-own-url-router.md)
 - [ADR-0033: Use the Proton Drive CLI and an rclone mount until the official client](ADR-0033-use-the-proton-drive-cli-and-an-rclone-mount-until-the-official-client.md)
 - [ADR-0034: Rip CDs with whipper and beets into a local library synced to Proton Drive](ADR-0034-rip-cds-with-whipper-and-beets-into-a-local-library-synced-to-proton-drive.md)
+- [ADR-0035: Use Anytype through its local API for the CD collection](ADR-0035-use-anytype-through-its-local-api-for-the-cd-collection.md)

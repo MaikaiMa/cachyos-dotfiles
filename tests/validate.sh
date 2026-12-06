@@ -58,6 +58,8 @@ require_files \
 	chezmoi/dot_local/bin/executable_music-lrc \
 	chezmoi/dot_local/bin/executable_music-riptag \
 	chezmoi/dot_local/bin/executable_music-genre \
+	chezmoi/dot_local/bin/executable_anytype-cd \
+	chezmoi/dot_local/bin/executable_anytype-mcp \
 	chezmoi/dot_config/beets/genres/whitelist.txt \
 	chezmoi/dot_config/beets/genres/canonical.yaml \
 	chezmoi/dot_config/systemd/user/niri.service.wants/symlink_dms.service \
@@ -267,6 +269,7 @@ require_files \
 	docs/adr/ADR-0032-route-links-to-a-private-or-work-browser-with-an-own-url-router.md \
 	docs/adr/ADR-0033-use-the-proton-drive-cli-and-an-rclone-mount-until-the-official-client.md \
 	docs/adr/ADR-0034-rip-cds-with-whipper-and-beets-into-a-local-library-synced-to-proton-drive.md \
+	docs/adr/ADR-0035-use-anytype-through-its-local-api-for-the-cd-collection.md \
 	docs/mail.md \
 	docs/secrets.md \
 	docs/maintenance.md \
@@ -288,6 +291,7 @@ require_files \
 	docs/music.md \
 	docs/writing.md \
 	docs/music-genres.md \
+	docs/anytype.md \
 	dms/look.json \
 	dms/plugin_settings.json \
 	dms/plugins.lock.json \
@@ -295,6 +299,7 @@ require_files \
 	scripts/bootstrap.sh \
 	scripts/check-packages.sh \
 	scripts/set-raindrop-token.sh \
+	scripts/set-anytype-key.sh \
 	scripts/setup-greetd.sh \
 	scripts/setup-z13-window.sh \
 	scripts/dms-apply-look.sh \
@@ -335,6 +340,7 @@ require_files \
 	tests/music-riptag.sh \
 	tests/music-genre.sh \
 	tests/music-genres.sh \
+	tests/anytype-cd.sh \
 	tests/setup-greetd.sh \
 	tests/setup-z13-window.sh \
 	tests/sync-z13-window-color.sh \
@@ -486,6 +492,8 @@ shellcheck chezmoi/dot_local/bin/executable_focus-or-spawn \
 	chezmoi/dot_local/bin/executable_music-lrc \
 	chezmoi/dot_local/bin/executable_music-riptag \
 	chezmoi/dot_local/bin/executable_music-genre \
+	chezmoi/dot_local/bin/executable_anytype-cd \
+	chezmoi/dot_local/bin/executable_anytype-mcp \
 	chezmoi/dot_local/bin/executable_sync-z13-window-color \
 	chezmoi/dot_local/bin/executable_wallpaper-favorites \
 	chezmoi/dot_local/bin/executable_xwayland-scaled \
@@ -509,6 +517,8 @@ shfmt -d scripts/*.sh tests/*.sh \
 	chezmoi/dot_local/bin/executable_music-lrc \
 	chezmoi/dot_local/bin/executable_music-riptag \
 	chezmoi/dot_local/bin/executable_music-genre \
+	chezmoi/dot_local/bin/executable_anytype-cd \
+	chezmoi/dot_local/bin/executable_anytype-mcp \
 	chezmoi/dot_local/bin/executable_sync-z13-window-color \
 	chezmoi/dot_local/bin/executable_wallpaper-favorites \
 	chezmoi/dot_local/bin/executable_xwayland-scaled \
@@ -545,6 +555,7 @@ tests/music-lrc.sh
 tests/music-riptag.sh
 tests/music-genre.sh
 tests/music-genres.sh
+tests/anytype-cd.sh
 tests/setup-greetd.sh
 tests/setup-z13-window.sh
 tests/sync-z13-window-color.sh
