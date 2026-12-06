@@ -37,6 +37,7 @@ Ska Punk
 Synth-Pop
 Dance-Pop
 Indie Pop
+Traditional Pop
 
 # Electronic
 Downtempo

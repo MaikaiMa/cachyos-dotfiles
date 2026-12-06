@@ -33,7 +33,7 @@ existing library has been changed yet.
 
 ## Vocabulary
 
-Seven families and 25 subgenres. The source of truth is
+Seven families and 26 subgenres. The source of truth is
 [`whitelist.txt`](../chezmoi/dot_config/beets/genres/whitelist.txt);
 [`canonical.yaml`](../chezmoi/dot_config/beets/genres/canonical.yaml) maps
 about 120 other names (MusicBrainz genres, the old spellings) onto it.
@@ -62,6 +62,7 @@ about 120 other names (MusicBrainz genres, the old spellings) onto it.
 | | Synth-Pop | Synthesiser-led pop; electropop collapses here |
 | | Dance-Pop | Pop made for the dance floor, Eurodance included |
 | | Indie Pop | Pop from the indie scene (Kate Nash) |
+| | Traditional Pop | Vocal pop from before rock and roll: crooners, vocal groups, standards (The Ink Spots); vocal jazz and doo-wop collapse here |
 | Electronic | | Electronic music in any form |
 | | Downtempo | Slow, atmospheric electronic music; ambient and chill-out collapse here |
 | | Trip Hop | Downtempo with hip hop beats |
