@@ -3,6 +3,7 @@
 # (docs/music.md): whisper-cpp transcribes it twice, once with the lyrics as a
 # carried prompt and once without, and every lyric line gets the moment its
 # words are heard. Lines nobody heard are placed between their neighbours.
+# With --retime it also re-times synced lyrics whose timing does not fit.
 set -eu
 
 model=${MUSIC_LRC_CHECK_MODEL:-$HOME/.local/share/whisper-cpp/models/ggml-small.en.bin}
@@ -11,7 +12,7 @@ cache=${MUSIC_LRC_ALIGN_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/music-lrc-align}
 
 usage() {
 	cat <<'EOF'
-Usage: music-lrc-align [--write [--force]] TRACK.flac... | FOLDER...
+Usage: music-lrc-align [--retime] [--write [--force]] TRACK.flac... | FOLDER...
 
 Makes synced lyrics for every track that has only plain lyrics (a .txt
 sidecar); a folder covers every such track below it. Each track gets a
@@ -21,10 +22,13 @@ lines in a row) or rough. A track takes about 30 seconds on the GPU.
 Without --write, the synced lyrics are only saved to the cache folder
 (~/.cache/music-lrc-align/ARTIST/ALBUM/TRACK.lrc) for review.
 
-  --write  also store good results in the library through beet modify, which
-           replaces the .txt sidecar with a .lrc; the plain lyrics stay in the
-           cache folder as TRACK.txt
-  --force  with --write, store rough results too
+  --retime  also check tracks that have synced lyrics (a .lrc sidecar), as
+            music-lrc-check does, and re-time the words of those that are
+            off; the old lyrics stay in the cache folder as TRACK.old.lrc
+  --write   also store good results in the library through beet modify,
+            which replaces the .txt sidecar with a .lrc; the plain lyrics
+            stay in the cache folder as TRACK.txt
+  --force   with --write, store rough results too
 
 Exit status: 0 every track was good, 1 at least one was rough, 3 usage or
 setup error. Environment: MUSIC_LRC_CHECK_MODEL, MUSIC_LRC_CHECK_THREADS
@@ -54,12 +58,14 @@ dtw_preset() {
 
 write=0
 force=0
+retime=0
 while [ $# -gt 0 ]; do
 	case $1 in
 	-h | --help)
 		usage
 		exit 0
 		;;
+	--retime) retime=1 ;;
 	--write) write=1 ;;
 	--force) force=1 ;;
 	--)
@@ -103,44 +109,70 @@ listen() {
 }
 
 rough=0
+# Re-timing starts from the words of the synced lyrics, without timestamps
+# and tags such as [ar: Artist].
+words_of_lrc() {
+	sed -E -e 's/^(\[[0-9]+:[0-9]+([.:][0-9]+)?\])+//' -e '/^\[[a-z]+:.*\]$/d' -e '/^[[:space:]]*$/d' "$1"
+}
+
 align_track() {
 	track=$1
-	plain=${track%.flac}.txt
 	album_dir=$(dirname -- "$track")
 	outdir=$cache/$(basename -- "$(dirname -- "$album_dir")")/$(basename -- "$album_dir")
 	name=$(basename -- "$track" .flac)
+	sidecar=${track%.flac}.lrc
 	mkdir -p "$outdir"
 	ffmpeg -nostdin -v error -y -i "$track" -ac 1 -ar 16000 "$work/audio.wav" ||
 		die "ffmpeg could not read $track"
-	listen "$work/prompted" --prompt "$(tr '\n' ' ' <"$plain")" --carry-initial-prompt
 	listen "$work/free"
+	if [ -f "${track%.flac}.txt" ]; then
+		plain=${track%.flac}.txt
+		kept='plain lyrics'
+		cp "$plain" "$outdir/$name.txt"
+	else
+		status=0
+		python3 -I "$aligner" check "$sidecar" "$work/free.json" "$name.flac" 0 || status=$?
+		[ "$status" -le 2 ] || exit "$status"
+		[ "$status" -eq 1 ] || return 0
+		plain=$work/words.txt
+		words_of_lrc "$sidecar" >"$plain"
+		cp "$sidecar" "$outdir/$name.old.lrc"
+		kept='the old timing'
+	fi
+	listen "$work/prompted" --prompt "$(tr '\n' ' ' <"$plain")" --carry-initial-prompt
 	status=0
 	python3 -I "$aligner" make "$plain" "$work/audio.wav" "$work/prompted.json" "$work/free.json" "$name.flac" \
 		>"$outdir/$name.lrc" || status=$?
 	[ "$status" -le 1 ] || exit "$status"
 	[ "$status" -eq 0 ] || rough=1
-	cp "$plain" "$outdir/$name.txt"
 	[ "$write" -eq 1 ] || return 0
 	if [ "$status" -ne 0 ] && [ "$force" -eq 0 ]; then
-		printf '  kept plain lyrics for %s; review %s or use --force\n' "$name" "$outdir/$name.lrc"
+		printf '  kept %s for %s; review %s or use --force\n' "$kept" "$name" "$outdir/$name.lrc"
 		return 0
 	fi
 	beet modify -y path:"$track" lyrics="$(cat "$outdir/$name.lrc")" lyrics_backend=music-lrc-align >/dev/null </dev/null ||
 		die "beet modify failed on $track"
-	[ -f "${track%.flac}.lrc" ] ||
-		printf '  warning: no .lrc sidecar appeared for %s; run music-lrc on its folder\n' "$name" >&2
+	cmp -s "$sidecar" "$outdir/$name.lrc" ||
+		printf '  warning: the .lrc sidecar of %s did not follow; run music-lrc --force on its folder\n' "$name" >&2
 	printf '  wrote synced lyrics for %s\n' "$name"
 }
 
 for target in "$@"; do
 	if [ -f "$target" ]; then
-		[ -f "${target%.flac}.txt" ] || die "no .txt sidecar with plain lyrics for $target"
+		if [ ! -f "${target%.flac}.txt" ] && { [ "$retime" -eq 0 ] || [ ! -f "${target%.flac}.lrc" ]; }; then
+			die "no .txt sidecar with plain lyrics for $target (or .lrc with --retime)"
+		fi
 		align_track "$target"
 	elif [ -d "$target" ]; then
-		find "$target" -mindepth 1 -name '.*' -prune -o -name '*.txt' -print | sort >"$work/list"
-		while IFS= read -r plain; do
-			[ -f "${plain%.txt}.flac" ] && [ ! -e "${plain%.txt}.lrc" ] || continue
-			align_track "${plain%.txt}.flac" </dev/null
+		find "$target" -mindepth 1 -name '.*' -prune -o \( -name '*.txt' -o -name '*.lrc' \) -print | sort >"$work/list"
+		while IFS= read -r lyrics; do
+			track=${lyrics%.*}.flac
+			[ -f "$track" ] || continue
+			case $lyrics in
+			*.txt) [ ! -e "${track%.flac}.lrc" ] || continue ;;
+			*) [ "$retime" -eq 1 ] && [ ! -e "${track%.flac}.txt" ] || continue ;;
+			esac
+			align_track "$track" </dev/null
 		done <"$work/list"
 	else
 		die "no such file or folder: $target"

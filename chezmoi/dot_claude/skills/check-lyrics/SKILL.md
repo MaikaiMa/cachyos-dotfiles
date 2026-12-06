@@ -27,8 +27,9 @@ Scope: the beets query the user gave, or the whole library.
 - Badly timed synced lyrics: with a query, also run `music-lrc-check` on
   each album folder. Tracks it reports as `off` get the same search as
   plain ones, and their current `.lrc` counts as the plain words to compare
-  against. Ask before checking the whole library: it takes 5 to 15 seconds
-  per track.
+  against; when nothing better turns up, `music-lrc-align --retime FILE`
+  re-times their own words from the audio (step 5). Ask before checking the
+  whole library: it takes 5 to 15 seconds per track.
 
 For each track read `beet ls -f '$artist|$title|$album|$length' path:FILE`.
 Report the list first: how many tracks, per album.
@@ -86,12 +87,14 @@ user to push the changes with `music-sync`.
 ## 5. When nothing is found
 
 Say so per track. For tracks with plain lyrics, offer to time those lyrics
-from the audio with `music-lrc-align FILE` (about 30 seconds per track; run
+from the audio with `music-lrc-align FILE`, and for tracks whose synced
+lyrics are `off` with `music-lrc-align --retime FILE` (about 30 seconds per
+track; run
 tracks one after another). It saves the result to
 `~/.cache/music-lrc-align/ARTIST/ALBUM/TRACK.lrc` and reports `good` or
 `rough`. Show the verdict and the first three timestamped lines, and say
 that a rough result has lines that are only guessed. Only after the user
-approves a track, store it with `music-lrc-align --write FILE` (add
+approves a track, store it with the same command plus `--write` (add
 `--force` for an approved rough result); it writes through `beet modify`
-and keeps the plain lyrics in the cache folder. Check afterwards that the
+and keeps the plain or old synced lyrics in the cache folder. Check afterwards that the
 `.lrc` exists and the `.txt` is gone, and tell the user to run `music-sync`.

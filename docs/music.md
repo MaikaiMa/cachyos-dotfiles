@@ -73,10 +73,13 @@ present, that its offset is set, and that the genre files exist. Then it:
 6. asks lrcmux for synced lyrics for every track that got only plain or no
    lyrics from LRCLIB: beets stops at the first source with any lyrics, so a
    plain LRCLIB entry would otherwise hide a synced one elsewhere;
-7. times the plain lyrics that are left from the audio with `music-lrc-align`
-   (see [Making synced lyrics from plain ones](#making-synced-lyrics-from-plain-ones)),
-   about 30 seconds per track; only results rated good are written, rough
-   ones stay plain and wait in `~/.cache/music-lrc-align` for review;
+7. checks the lyrics against the audio with `music-lrc-align --retime`
+   (see [Making synced lyrics from plain ones](#making-synced-lyrics-from-plain-ones)):
+   plain lyrics that are left get their timing from the audio, and synced
+   lyrics that were timed against another recording are re-timed, about 30
+   seconds per track that needs it; only results rated good are written,
+   rough ones stay as they were and wait in `~/.cache/music-lrc-align` for
+   review;
 8. prints a short report per album: folder, release (country, label,
    catalogue number, barcode), rip status, genres, lyrics and the cover:
    its size, its source and, with `chafa` in Ghostty, the image itself.
@@ -347,6 +350,16 @@ too. The plain lyrics stay in the cache folder as `TRACK.txt`; to go back,
 store them again with `beet modify -y path:TRACK.flac lyrics="$(cat TRACK.txt)"`.
 A track takes about 30 seconds on the GPU; it uses the same model and
 settings as `music-lrc-check`.
+
+`--retime` also takes tracks with synced lyrics (a `.lrc` sidecar). It first
+checks their timing as `music-lrc-check` does, which costs one whisper run;
+only when that reports `off` does it time their words again, leaving the old
+version in the cache folder as `TRACK.old.lrc`. Use it for a borrowed LRC
+that belongs to another recording:
+
+```fish
+music-lrc-align --retime --write ~/Music/Artist/Album/'11 - Track.flac'
+```
 
 ## Lyrics sidecars
 

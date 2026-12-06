@@ -116,4 +116,43 @@ status=0
 run_helper --force "$good" >/dev/null 2>&1 || status=$?
 [ "$status" -eq 3 ] || fail '--force without --write must be a usage error.'
 
+borrowed=$test_dir/Music/Artist/Borrowed
+mkdir -p "$borrowed"
+fits=$borrowed/03-fits.flac
+late=$borrowed/04-late.flac
+: >"$fits"
+: >"$late"
+lrc() {
+	printf '%s\n' "$lyrics" | awk -v shift="$1" '{ t = 10 + 5 * (NR - 1) + shift; printf "[%02d:%05.2f]%s\n", int(t / 60), t - 60 * int(t / 60), $0 }'
+}
+lrc 0 >"${fits%.flac}.lrc"
+{
+	printf '%s\n' '[ar: Artist]'
+	lrc 6
+} >"${late%.flac}.lrc"
+cached_borrowed=$cache/Artist/Borrowed
+
+run_helper "$borrowed" >"$test_dir/out" 2>&1 || fail 'A folder with only synced lyrics must exit 0.'
+[ ! -e "$cached_borrowed" ] || fail 'Without --retime, synced lyrics must be left alone.'
+
+: >"$test_dir/whisper.log"
+run_helper --retime "$borrowed" >"$test_dir/out" 2>&1 || fail '--retime on well heard tracks must exit 0.'
+grep -q '^fits: 03-fits.flac' "$test_dir/out" || fail '--retime must check the synced lyrics first.'
+grep -q '^off: 04-late.flac' "$test_dir/out" || fail '--retime must report synced lyrics that are off.'
+[ "$(grep -c -- '--prompt' "$test_dir/whisper.log")" -eq 1 ] ||
+	fail 'Only the track that is off may get the second, prompted run.'
+[ ! -e "$cached_borrowed/03-fits.lrc" ] || fail 'Fitting synced lyrics must not be re-timed.'
+[ "$(cat "$cached_borrowed/04-late.lrc")" = "$expected" ] ||
+	fail 'Re-timed lyrics must keep the words, without tags, at the heard times.'
+cmp -s "$cached_borrowed/04-late.old.lrc" "${late%.flac}.lrc" || fail 'The old synced lyrics must be kept in the cache.'
+grep -q '^\[00:16.00\]' "${late%.flac}.lrc" || fail 'Without --write the library must not change.'
+
+run_helper --retime --write "$late" >"$test_dir/out" 2>&1 || fail '--retime --write on one track must exit 0.'
+[ "$(cat "${late%.flac}.lrc")" = "$expected" ] || fail '--retime --write must store the new timing through beets.'
+grep -q 'wrote synced lyrics for 04-late' "$test_dir/out" || fail 'A re-timed track must be reported.'
+
+status=0
+run_helper "$fits" >/dev/null 2>&1 || status=$?
+[ "$status" -eq 3 ] || fail 'A track with only synced lyrics needs --retime.'
+
 printf '%s\n' 'music-lrc-align tests passed.'
