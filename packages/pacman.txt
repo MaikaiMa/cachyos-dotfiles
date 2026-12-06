@@ -72,6 +72,8 @@ meld # diff tool, opens on the code workspace (niri rules.kdl)
 ghostty # terminal, Mod3+Return; opens on the code workspace (niri rules.kdl)
 claude-desktop # Claude Desktop, Mod3+A keybind
 proton-pass # private password manager, Mod3+P keybind (ADR-0031)
+rclone # mounts Proton Drive on ~/ProtonDrive for Nautilus (ADR-0033)
+fuse3 # fusermount3 for the rclone mount
 
 # Terminal editor: Neovim with LazyVim (ADR-0018); Zed stays the main editor.
 neovim

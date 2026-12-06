@@ -60,6 +60,7 @@ docs/gaming.md            Steam session, greeter session list, Steam-to-Niri swi
 docs/launcher.md          Vicinae launcher, clipboard history, and Handy dictation (ADR-0024)
 docs/browsers.md          URL router: links to the private or work browser by rule (ADR-0032)
 docs/bookmarks.md         Raindrop.io bookmark launcher on Mod+Ctrl+Space, opening through the URL router
+docs/proton-drive.md      Proton Drive: official CLI and an rclone mount on ~/ProtonDrive for Nautilus (ADR-0033)
 docs/writing.md           Writing Tools: fix, rewrite, and translate with Ollama, Claude on request (ADR-0026)
 docs/desktop-migration.md phased plan for the Noctalia to DMS / greetd migration (ADR-0013, ADR-0015)
 tests/                    repository validation
@@ -296,6 +297,13 @@ Links from other applications go through `url-router`, the default handler
 for `http` and `https`, which opens each one in the private or work browser
 by rule. Roles, rules and switching browsers are in
 [docs/browsers.md](docs/browsers.md); see ADR-0032.
+
+## Proton Drive
+
+The official `proton-drive` CLI handles transfers, and an rclone mount on
+`~/ProtonDrive` makes the files available in Nautilus until Proton ships its
+own Linux client. Both need a one-time sign-in; see
+[docs/proton-drive.md](docs/proton-drive.md) and ADR-0033.
 
 ## Mail
 

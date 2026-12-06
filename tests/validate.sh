@@ -46,6 +46,8 @@ require_files \
 	chezmoi/dot_config/systemd/user/default.target.wants/symlink_protonmail-bridge.service \
 	chezmoi/dot_config/systemd/user/default.target.wants/symlink_proton-pass-ssh-agent.service \
 	chezmoi/dot_config/systemd/user/proton-pass-ssh-agent.service \
+	chezmoi/dot_config/systemd/user/default.target.wants/symlink_proton-drive-mount.service \
+	chezmoi/dot_config/systemd/user/proton-drive-mount.service \
 	chezmoi/dot_config/systemd/user/niri.service.wants/symlink_dms.service \
 	chezmoi/dot_config/systemd/user/niri.service.wants/symlink_app-com.mitchellh.ghostty.service \
 	chezmoi/dot_config/systemd/user/default.target.wants/symlink_wallpaper-favorites.path \
@@ -251,6 +253,7 @@ require_files \
 	docs/adr/ADR-0027-own-the-bar-and-panels-in-quickshell-with-dms-as-service-layer.md \
 	docs/adr/ADR-0031-use-proton-pass-for-private-secrets-and-the-ssh-agent.md \
 	docs/adr/ADR-0032-route-links-to-a-private-or-work-browser-with-an-own-url-router.md \
+	docs/adr/ADR-0033-use-the-proton-drive-cli-and-an-rclone-mount-until-the-official-client.md \
 	docs/mail.md \
 	docs/secrets.md \
 	docs/maintenance.md \
@@ -268,6 +271,7 @@ require_files \
 	docs/launcher.md \
 	docs/browsers.md \
 	docs/bookmarks.md \
+	docs/proton-drive.md \
 	docs/writing.md \
 	dms/look.json \
 	dms/plugin_settings.json \

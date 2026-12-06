@@ -21,6 +21,10 @@ raindrop
 # checksummed release binary. Not the unrelated AUR package named pass-cli.
 proton-pass-cli-bin
 
+# Official Proton Drive CLI, /usr/bin/proton-drive (ADR-0033). Proton publishes
+# only release binaries; this repackages the checksummed upstream binary.
+proton-drive-cli-bin
+
 # Direct HID control for the GZ302 rear lightbar; asusctl cannot address it separately.
 # Installed by bootstrap only on a detected Z13.
 z13ctl-bin

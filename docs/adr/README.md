@@ -41,3 +41,4 @@ alternatives considered.
 - [ADR-0030: Manage online accounts with the standalone app and route its notification](ADR-0030-manage-online-accounts-with-the-standalone-app-and-route-its-notification.md)
 - [ADR-0031: Use Proton Pass for private secrets and the SSH agent](ADR-0031-use-proton-pass-for-private-secrets-and-the-ssh-agent.md)
 - [ADR-0032: Route links to a private or work browser with an own URL router](ADR-0032-route-links-to-a-private-or-work-browser-with-an-own-url-router.md)
+- [ADR-0033: Use the Proton Drive CLI and an rclone mount until the official client](ADR-0033-use-the-proton-drive-cli-and-an-rclone-mount-until-the-official-client.md)
