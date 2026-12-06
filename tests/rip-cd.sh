@@ -141,7 +141,10 @@ grep -q 'canonical.yaml is missing' "$test_dir/err" || fail 'A missing genre tre
 
 reset_home
 rm "$fake_bin/whipper"
-run_helper --device "$device" </dev/null 2>"$test_dir/err" >/dev/null && fail 'A missing whipper must fail.'
+# Only the fakes on PATH, so an installed whipper cannot satisfy the check.
+HOME=$home XDG_CONFIG_HOME=$home/.config XDG_STATE_HOME=$home/.local/state \
+	RIP_CD_STAGING=$staging PATH=$fake_bin CALLS=$calls \
+	/bin/sh "$helper" --device "$device" </dev/null 2>"$test_dir/err" >/dev/null && fail 'A missing whipper must fail.'
 grep -q 'whipper is not installed' "$test_dir/err" || fail 'A missing whipper must say so.'
 
 run_helper --bogus >/dev/null 2>&1 && fail 'An unknown option must fail.'

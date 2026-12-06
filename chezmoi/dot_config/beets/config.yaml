@@ -32,7 +32,7 @@ fetchart:
   cover_format: JPEG
   maxwidth: 1500
   quality: 90
-  sources: filesystem coverart itunes amazon albumart
+  sources: [filesystem, coverart, itunes, amazon, albumart]
 
 embedart:
   auto: yes
