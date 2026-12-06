@@ -78,7 +78,22 @@ a multi-select comma-separated tag names (case is ignored). A tag that does
 not exist yet stops the command with the existing tags listed; `--new-tags`
 creates it instead. An item whose name already exists is refused unless
 `--force` is given, so running the same `add` twice does not create
-duplicates. File and object-link properties cannot be set from here.
+duplicates. An objects property, such as a person, takes comma-separated
+member names of the space or object ids.
+
+New items start from the type's template, so they get the same icon and
+page blocks as items made in the app. With several templates on the type,
+`add` stops and lists them; put the chosen one in the config as
+`template=ID`. A files property takes the path of one file, for example a
+cover:
+
+```fish
+anytype-cd add 'Mad Season' artiest='Matchbox Twenty' op_naam_van=Maikel 'afbeelding=Muziek - Matchbox Twenty - Mad Season.jpg'
+```
+
+The file is uploaded under its own file name, and an image is also embedded
+at the end of the page. Uploading and embedding use the `/v2` API, because
+`/v1` has no upload and can only replace a whole page body; see ADR-0035.
 
 `list` prints every item as one JSON object per line, with the type's
 properties flattened to plain values, for `jq` or for comparing with the

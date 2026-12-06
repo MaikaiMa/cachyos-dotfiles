@@ -32,12 +32,13 @@ printf '%s\n' '#!/bin/sh' ':' >"$fake_bin/sleep"
 cat >"$fake_bin/curl" <<'EOF'
 #!/bin/sh
 cat >>"$CALLS.stdin"
-method=GET data= out=/dev/null url=
+method=GET data= form= out=/dev/null url=
 while [ $# -gt 0 ]; do
 	case $1 in
 	-o) out=$2 && shift ;;
 	-X) method=$2 && shift ;;
 	--data-binary) data=$2 && shift ;;
+	-F) form=$2 && shift ;;
 	-w | -H | --config) shift ;;
 	-s) ;;
 	*) url=$1 ;;
@@ -62,13 +63,14 @@ case "$method $path" in
 "GET /v1/spaces?offset=0&limit=100")
 	body='{"data":[{"id":"sp1","name":"Home"},{"id":"sp2","name":"Work"}],"pagination":{"has_more":false}}' ;;
 "GET /v1/spaces/sp1/types?offset=0&limit=100")
-	body='{"data":[{"key":"cd","name":"CD","properties":[
+	body='{"data":[{"id":"t1","key":"cd","name":"CD","properties":[
 		{"id":"p1","key":"artist","format":"text","name":"Artist"},
 		{"id":"p2","key":"year","format":"number","name":"Year"},
 		{"id":"p3","key":"genre","format":"multi_select","name":"Genre"},
 		{"id":"p4","key":"medium","format":"select","name":"Medium"},
-		{"id":"p5","key":"cover","format":"files","name":"Cover"}]},
-		{"key":"page","name":"Page","properties":[]},
+		{"id":"p5","key":"cover","format":"files","name":"Cover"},
+		{"id":"p6","key":"owner","format":"objects","name":"Owner"}]},
+		{"id":"t2","key":"page","name":"Page","properties":[]},
 		{"key":"old","name":"Old","archived":true}],"pagination":{"has_more":false}}' ;;
 "POST /v1/spaces/sp1/search?offset=0&limit=100")
 	case $data in
@@ -94,6 +96,23 @@ case "$method $path" in
 	printf '%s\n' "$data" >"$CALLS.object"
 	status=201
 	body='{"object":{"id":"obj9"}}' ;;
+"GET /v1/spaces/sp1/members?offset=0&limit=100")
+	body='{"data":[{"id":"_participant_sp1_me","name":"Maikel"},{"id":"_participant_sp1_lotte","name":"Lotte"}],"pagination":{"has_more":false}}' ;;
+"GET /v1/spaces/sp1/types/t1/templates?offset=0&limit=100")
+	if [ -n "${TEMPLATES-}" ]; then
+		body='{"data":[{"id":"tpl1","name":""},{"id":"tpl2","name":"Vinyl"}],"pagination":{"has_more":false}}'
+	else
+		body='{"data":[{"id":"tpl1","name":""}],"pagination":{"has_more":false}}'
+	fi ;;
+"POST /v2/spaces/sp1/files")
+	printf '%s\n' "$form" >>"$CALLS.upload"
+	case $form in
+	*.jpg*) body='{"id":"file1","mime_type":"image/jpeg"}' ;;
+	*) body='{"id":"file2","mime_type":"application/pdf"}' ;;
+	esac ;;
+"PATCH /v2/spaces/sp1/objects/obj9")
+	printf '%s\n' "$data" >"$CALLS.patch"
+	body='{"diff_stats":{"blocks_added":1}}' ;;
 *)
 	status=404
 	body='{"message":"not found"}' ;;
@@ -105,7 +124,7 @@ chmod +x "$fake_bin/curl" "$fake_bin/secret-tool" "$fake_bin/sleep"
 
 calls=$test_dir/calls
 run() {
-	rm -f "$calls" "$calls.stdin" "$calls.argv" "$calls.object" "$calls.tag"
+	rm -f "$calls" "$calls.stdin" "$calls.argv" "$calls.object" "$calls.tag" "$calls.upload" "$calls.patch"
 	KEY=${KEY-secret-key} ANYTYPE_CD_CONFIG=$config PATH=$fake_bin:$PATH CALLS=$calls \
 		sh "$helper" "$@"
 }
@@ -126,7 +145,7 @@ run use Home Nope >/dev/null 2>&1 && fail 'use with an unknown type must fail.'
 [ "$(run use Home CD)" = 'Using CD in Home.' ] || fail 'use must accept a type name.'
 printf 'space=sp1\ntype=cd\n' | cmp -s - "$config" || fail 'use must store the space id and type key.'
 
-[ "$(run schema | wc -l)" -eq 5 ] || fail 'schema must list every property.'
+[ "$(run schema | wc -l)" -eq 6 ] || fail 'schema must list every property.'
 run schema | grep -qx "$(printf 'genre\tmulti_select\tGenre')" || fail 'schema must print key, format and name.'
 
 run list >"$test_dir/list"
@@ -137,7 +156,7 @@ tail -n 1 "$test_dir/list" | jq -e '.year == 1999' >/dev/null || fail 'list must
 
 run add 'New Album' artist=Band year=1999 'genre=Rock, pop' medium=cd >/dev/null ||
 	fail 'add with valid values must succeed.'
-jq -e '.type_key == "cd" and .name == "New Album" and .properties == [
+jq -e '.type_key == "cd" and .name == "New Album" and .template_id == "tpl1" and .properties == [
 	{key: "artist", text: "Band"}, {key: "year", number: 1999},
 	{key: "genre", multi_select: ["rock", "pop"]}, {key: "medium", select: "cd_tag"}]' "$calls.object" >/dev/null ||
 	fail 'add must build values by property format and resolve tags by name.'
@@ -145,7 +164,38 @@ jq -e '.type_key == "cd" and .name == "New Album" and .properties == [
 run add 'Bad' year=abc >/dev/null 2>&1 && fail 'A non-number must fail.'
 [ ! -e "$calls.object" ] || fail 'A rejected value must not create an object.'
 run add 'Bad' nope=1 >/dev/null 2>&1 && fail 'An unknown property must fail.'
-run add 'Bad' cover=x >/dev/null 2>&1 && fail 'An unsupported format must fail.'
+run add 'Bad' cover="$test_dir/missing.jpg" >/dev/null 2>&1 && fail 'A missing file must fail.'
+[ ! -e "$calls.upload" ] || fail 'A missing file must not upload anything.'
+run add 'Bad' 'genre=Nope' cover="$fake_bin/sleep" >/dev/null 2>&1 && fail 'A missing tag must fail.'
+[ ! -e "$calls.upload" ] || fail 'A refused value must not leave an uploaded file behind.'
+
+cover_dir="$test_dir/A \"quoted\" dir"
+mkdir -p "$cover_dir"
+: >"$cover_dir/Muziek - Band - Album.jpg"
+run add 'Covered' "cover=$cover_dir/Muziek - Band - Album.jpg" >/dev/null || fail 'add with a cover must succeed.'
+grep -qxF "file=@\"$test_dir/A \\\"quoted\\\" dir/Muziek - Band - Album.jpg\"" "$calls.upload" ||
+	fail 'A file must be uploaded as a quoted multipart path.'
+jq -e '.properties == [{key: "cover", files: ["file1"]}] and .template_id == "tpl1"' "$calls.object" >/dev/null ||
+	fail 'An uploaded file must be set on its property.'
+jq -e '.ops == [{op: "insert_blocks", blocks: [{type: "image", object_id: "file1", style: "embed"}]}]' "$calls.patch" >/dev/null ||
+	fail 'An uploaded image must be appended to the page through /v2.'
+: >"$test_dir/manual.pdf"
+run add 'Manual' "cover=$test_dir/manual.pdf" >/dev/null || fail 'add with a non-image file must succeed.'
+[ ! -e "$calls.patch" ] || fail 'A non-image file must not be embedded.'
+
+run add 'Owned' 'owner=maikel, bafyother' >/dev/null || fail 'add with object links must succeed.'
+jq -e '.properties == [{key: "owner", objects: ["_participant_sp1_me", "bafyother"]}]' "$calls.object" >/dev/null ||
+	fail 'Object links must take member names and object ids.'
+run add 'Owned' owner=Nobody >/dev/null 2>"$test_dir/err" && fail 'An unknown member must fail.'
+grep -q 'members: Maikel, Lotte' "$test_dir/err" || fail 'An unknown member must list the members.'
+
+TEMPLATES=two run add 'Two' >/dev/null 2>"$test_dir/err" && fail 'Several templates without a choice must fail.'
+grep -q 'tpl2 Vinyl' "$test_dir/err" || fail 'Several templates must be listed.'
+[ ! -e "$calls.object" ] || fail 'Several templates without a choice must not create an object.'
+printf 'template=tpl2\n' >>"$config"
+TEMPLATES=two run add 'Two' >/dev/null || fail 'A configured template must be used.'
+jq -e '.template_id == "tpl2"' "$calls.object" >/dev/null || fail 'The configured template must be sent.'
+printf 'space=sp1\ntype=cd\n' >"$config"
 run add 'Bad' artist >/dev/null 2>&1 && fail 'A value without = must fail.'
 
 run add 'Existing Album' >/dev/null 2>&1 && fail 'A duplicate name must fail.'

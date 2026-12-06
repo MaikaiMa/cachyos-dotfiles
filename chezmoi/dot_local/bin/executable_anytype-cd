@@ -2,7 +2,8 @@
 # Read and add items of one Anytype type (the CD collection) through the
 # desktop app's local API (ADR-0035, docs/anytype.md). The type's properties
 # are read from Anytype, so values are built by their format instead of a
-# schema fixed here. The API key comes from GNOME Keyring.
+# schema fixed here, and new items start from the type's template like items
+# made in the app. The API key comes from GNOME Keyring.
 set -eu
 
 api_url=${ANYTYPE_URL:-http://127.0.0.1:31009}
@@ -28,7 +29,11 @@ Talks to the running Anytype app on 127.0.0.1:31009.
   add       create an item named NAME; PROPERTY is a key from schema.
             Select values are tag names, multi-select values are
             comma-separated tag names, dates are YYYY-MM-DD, checkboxes
-            true or false.
+            true or false, an objects property comma-separated member names
+            or object ids, and a files property the path of one file,
+            which is uploaded; an image is also embedded at the end of the
+            page. The item starts from the type's template; with several
+            templates, set template=ID in the config.
             --force     add even when an item with this name exists
             --new-tags  create missing select tags instead of failing
 EOF
@@ -72,6 +77,7 @@ api() {
 		set -- -s -o "$work_dir/response" -w '%{http_code}' --config - \
 			-H "Anytype-Version: $api_version" -X "$method"
 		[ -z "$body" ] || set -- "$@" -H 'Content-Type: application/json' --data-binary "$body"
+		[ -z "${form-}" ] || set -- "$@" -F "$form"
 		status=$(printf 'header = "Authorization: Bearer %s"\n' "$key" |
 			curl "$@" "$api_url$path") || status=000
 		case $status in
@@ -211,6 +217,18 @@ add)
 	type_json=$(chosen_type)
 	properties=$(printf '%s\n' "$type_json" | jq -c '[.properties[]?]')
 
+	template=${ANYTYPE_TEMPLATE:-$(config_value template)}
+	if [ -z "$template" ]; then
+		type_id=$(printf '%s\n' "$type_json" | jq -r .id)
+		templates=$(api_all GET "/v1/spaces/$space/types/$type_id/templates")
+		case $(printf '%s\n' "$templates" | jq length) in
+		0) ;;
+		1) template=$(printf '%s\n' "$templates" | jq -r '.[0].id') ;;
+		*) die "the type has several templates; set template=ID in $config ($(printf '%s\n' "$templates" |
+			jq -r 'map(.id + " " + (.name // "")) | join(", ")'))." ;;
+		esac
+	fi
+
 	if [ "$force" = false ]; then
 		body=$(jq -cn --arg type "$type_key" --arg name "$name" '{types: [$type], query: $name}')
 		matches=$(api_all POST "/v1/spaces/$space/search" "$body")
@@ -235,6 +253,7 @@ add)
 	}
 
 	: >"$work_dir/values"
+	: >"$work_dir/uploads"
 	for pair; do
 		case $pair in
 		*=*) ;;
@@ -279,13 +298,70 @@ add)
 			jq -cn --arg key "$property" --rawfile tags "$work_dir/tags" \
 				'{key: $key, multi_select: ($tags | split("\n") | map(select(. != "")))}' >>"$work_dir/values"
 			;;
+		objects)
+			: >"$work_dir/links"
+			rest=$value,
+			while [ -n "$rest" ]; do
+				item=${rest%%,*}
+				rest=${rest#*,}
+				item=$(printf '%s' "$item" | sed 's/^ *//; s/ *$//')
+				case $item in
+				'') ;;
+				bafy* | _participant_*) printf '%s\n' "$item" >>"$work_dir/links" ;;
+				*)
+					[ -n "${members-}" ] || members=$(api_all GET "/v1/spaces/$space/members")
+					member=$(printf '%s\n' "$members" | jq -r --arg name "$item" \
+						'map(select((.name | ascii_downcase) == ($name | ascii_downcase))) | first | .id // empty')
+					if [ -z "$member" ]; then
+						names=$(printf '%s\n' "$members" | jq -r 'map(.name) | join(", ")')
+						die "$property links objects by id or member name; no member '$item' (members: $names)."
+					fi
+					printf '%s\n' "$member" >>"$work_dir/links"
+					;;
+				esac
+			done
+			jq -cn --arg key "$property" --rawfile links "$work_dir/links" \
+				'{key: $key, objects: ($links | split("\n") | map(select(. != "")))}' >>"$work_dir/values"
+			;;
+		files)
+			[ -f "$value" ] && [ -r "$value" ] || die "$property needs a readable file, not '$value'."
+			printf '%s\t%s\n' "$property" "$value" >>"$work_dir/uploads"
+			;;
 		*) die "$property is a $format property, which anytype-cd cannot set." ;;
 		esac
 	done
 
-	body=$(jq -c -s --arg type "$type_key" --arg name "$name" \
-		'{type_key: $type, name: $name, properties: .}' "$work_dir/values")
+	# Uploads go last, so a refused value never leaves an orphaned file.
+	: >"$work_dir/images"
+	tab=$(printf '\t')
+	while IFS=$tab read -r property path; do
+		quoted=$(printf '%s' "$path" | sed 's/[\\"]/\\&/g')
+		uploaded=$(
+			form="file=@\"$quoted\""
+			api POST "/v2/spaces/$space/files"
+		)
+		file_id=$(printf '%s\n' "$uploaded" | jq -r '.id // empty')
+		[ -n "$file_id" ] || die "Anytype returned no file id for '$path'."
+		jq -cn --arg key "$property" --arg id "$file_id" '{key: $key, files: [$id]}' >>"$work_dir/values"
+		case $(printf '%s\n' "$uploaded" | jq -r '.mime_type // empty') in
+		image/*) printf '%s\n' "$file_id" >>"$work_dir/images" ;;
+		esac
+	done <"$work_dir/uploads"
+
+	body=$(jq -c -s --arg type "$type_key" --arg name "$name" --arg template "$template" \
+		'{type_key: $type, name: $name, properties: .} + (if $template == "" then {} else {template_id: $template} end)' \
+		"$work_dir/values")
 	created=$(api POST "/v1/spaces/$space/objects" "$body")
-	printf 'Added %s (%s).\n' "$name" "$(printf '%s\n' "$created" | jq -r '.object.id')"
+	object_id=$(printf '%s\n' "$created" | jq -r '.object.id')
+
+	# /v1 can only replace a whole body, which would drop the template's
+	# blocks; the /v2 edit op appends the images instead.
+	if [ -s "$work_dir/images" ]; then
+		body=$(jq -c -R -s 'split("\n") | map(select(. != "") | {type: "image", object_id: ., style: "embed"})
+			| {ops: [{op: "insert_blocks", blocks: .}]}' "$work_dir/images")
+		(api PATCH "/v2/spaces/$space/objects/$object_id" "$body" >/dev/null) ||
+			die "added $name ($object_id), but embedding its images failed."
+	fi
+	printf 'Added %s (%s).\n' "$name" "$object_id"
 	;;
 esac

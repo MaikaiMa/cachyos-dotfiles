@@ -51,8 +51,15 @@ Flatpak is only for software without an official or AUR package.
 - For the terminal, the managed helper `anytype-cd` talks to the API with
   `curl` and `jq`. It is schema-driven: it reads the configured type's
   properties from Anytype and builds values by their format, so it works
-  with the collection as it exists instead of imposing a schema. The chosen
+  with the collection as it exists instead of imposing a schema. Items are
+  created from the type's template, as the app does; without it a page has
+  the properties set but none of the blocks that show them. The chosen
   space and type are machine-local configuration, not managed.
+- Use `/v2` for exactly two calls `/v1` lacks: uploading a file
+  (`POST /v2/spaces/{space}/files`) and appending its image block to the new
+  page (`PATCH` with `insert_blocks`). `/v1` has no upload, and its update
+  replaces the whole body, which would drop the template's blocks. Everything
+  else stays on `/v1` while `/v2` is a draft.
 
 ## Consequences
 
