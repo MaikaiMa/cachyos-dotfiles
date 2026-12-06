@@ -24,6 +24,7 @@ x-scheme-handler/claude-cli=claude-code-url-handler.desktop
 x-scheme-handler/mailto=co.hyprlab.Hylki.desktop
 x-scheme-handler/mid=co.hyprlab.Hylki.desktop
 x-scheme-handler/rnio=raindrop.desktop
+x-scheme-handler/anytype=anytype.desktop
 
 [Added Associations]
 x-scheme-handler/http=url-router.desktop;zen.desktop;
