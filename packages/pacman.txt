@@ -76,6 +76,7 @@ rclone # mounts Proton Drive on ~/ProtonDrive for Nautilus (ADR-0033)
 fuse3 # fusermount3 for the rclone mount
 networkmanager # nm-online: the Proton Drive mount waits for a connection; profile-provided
 libnotify # notify-send in proton-drive-login and url-router
+flac # metaflac for scripts/music-genres.sh
 
 # Terminal editor: Neovim with LazyVim (ADR-0018); Zed stays the main editor.
 neovim
