@@ -56,8 +56,13 @@ qml_status=0
 # shellcheck disable=SC2086 # the file list is newline-separated paths without spaces
 qml_report=$(cd "$bar_dir" && "$qmllint_command" -I "$qml_import_path" -I "$import_root" $qml_files 2>&1) || qml_status=$?
 # PanelWindow is registered through an interface type, so qmllint warns that
-# it is not creatable; every other warning (a misspelt property) fails.
-unexpected=$(printf '%s\n' "$qml_report" | grep -E '^(Warning|Error):' | grep -v 'Type PanelWindow is not creatable' || true)
+# it is not creatable. Since qmllint 6.12.1 an UntypedObjectModel reached
+# through a service module (Pipewire.nodes, Mpris.players, Networking.devices)
+# loses its members, so its real `values` property is reported missing. Every
+# other warning (a misspelt property) fails.
+unexpected=$(printf '%s\n' "$qml_report" | grep -E '^(Warning|Error):' |
+	grep -v -e 'Type PanelWindow is not creatable' \
+		-e 'Member "values" not found on type "UntypedObjectModel"' || true)
 if [ "$qml_status" -ne 0 ] || [ -n "$unexpected" ]; then
 	printf '%s\n' "$qml_report" >&2
 	printf '%s\n' 'quickshell-bar: qmllint reported errors in the bar.' >&2

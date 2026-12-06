@@ -93,7 +93,7 @@ Singleton {
             path: socketPath,
             payload: JSON.stringify(message),
             callback: callback ?? null
-        });
+        }) as Socket;
         socket.connected = true;
     }
 
