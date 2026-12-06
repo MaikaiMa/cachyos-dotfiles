@@ -52,6 +52,7 @@ require_files \
 	chezmoi/dot_local/bin/executable_proton-drive-login \
 	chezmoi/dot_config/beets/config.yaml \
 	chezmoi/dot_config/beets/synced-lyrics.yaml \
+	chezmoi/dot_claude/skills/check-lyrics/SKILL.md \
 	chezmoi/dot_local/bin/executable_rip-cd \
 	chezmoi/dot_local/bin/executable_music-sync \
 	chezmoi/dot_local/bin/executable_music-lrc \

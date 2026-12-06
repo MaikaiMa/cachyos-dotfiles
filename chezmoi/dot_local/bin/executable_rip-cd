@@ -15,7 +15,7 @@ usage() {
 Usage: rip-cd [--barcode CODE | --release MBID] [--device DEV] [--no-import]
        rip-cd --resume [--barcode CODE | --release MBID] [--multi-disc]
        rip-cd --discard
-       rip-cd --report QUERY
+       rip-cd --report [QUERY]
 
 Rips the CD in the drive to ~/Music/.rip-staging, imports it into ~/Music
 with beets, and removes the staging copy once beets has taken every track.
@@ -27,7 +27,8 @@ with beets, and removes the staging copy once beets has taken every track.
   --resume        import finished rips still waiting in staging
   --multi-disc    with --resume: import all staged discs as one album
   --discard       delete everything in staging
-  --report QUERY  show the summary for the albums matching a beets query
+  --report        show the summary of the last imported album, or of the
+                  albums matching a beets QUERY
 EOF
 }
 
@@ -260,6 +261,7 @@ barcode=
 release=
 device=
 multi_disc=false
+report_query=
 while [ $# -gt 0 ]; do
 	case $1 in
 	--barcode)
@@ -281,10 +283,17 @@ while [ $# -gt 0 ]; do
 	--resume) mode=resume && shift ;;
 	--discard) mode=discard && shift ;;
 	--report)
-		[ $# -ge 2 ] || die "--report needs a beets query, e.g. 'albumartist:Blood Red Shoes'."
 		mode=report
-		report_query=$2
-		shift 2
+		shift
+		if [ $# -gt 0 ]; then
+			case $1 in
+			-*) ;;
+			*)
+				report_query=$1
+				shift
+				;;
+			esac
+		fi
 		;;
 	--multi-disc) multi_disc=true && shift ;;
 	-h | --help)
@@ -310,6 +319,11 @@ case $mode in
 report)
 	require_command beet beets
 	require_command metaflac flac
+	if [ -z "$report_query" ]; then
+		last=$(beet ls -a -f "\$id" added- | head -n 1)
+		[ -n "$last" ] || die "the beets library has no albums yet."
+		report_query=id:$last
+	fi
 	[ -n "$(beet ls -a "$report_query")" ] || die "no album matches: $report_query"
 	report "$report_query"
 	exit 0

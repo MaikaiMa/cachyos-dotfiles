@@ -35,6 +35,7 @@ chezmoi/                  chezmoi source tree for home-directory files
   dot_config/xdg-terminals.list terminal for launcher-started terminal apps (Ghostty)
   dot_config/beets/genres/ genre whitelist and canonical tree for music-genre; see docs/music-genres.md
   dot_config/wallpapers/  wallpaper repositories cloned by wallpaper-favorites
+  dot_claude/skills/check-lyrics/ Claude Code skill for plain lyrics; see docs/music.md
   dot_gitconfig           Git credential helper
   private_dot_ssh/        SSH client configuration
   dot_local/bin/          deployed helper scripts

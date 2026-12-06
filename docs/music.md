@@ -76,7 +76,13 @@ present, that its offset is set, and that the genre files exist. Then it:
 7. prints a short report per album: folder, release (country, label,
    catalogue number, barcode), rip status, genres, lyrics and cover.
 
-Show that report again later for any album with a beets query:
+Show that report again for the last imported album:
+
+```fish
+rip-cd --report
+```
+
+or for any album with a beets query:
 
 ```fish
 rip-cd --report 'albumartist:Blood Red Shoes'
@@ -148,6 +154,20 @@ later `rip-cd --resume --barcode`.
 A disc that MusicBrainz does not know at all is still ripped, without tags;
 add the release to MusicBrainz first, or tag it by hand with `U` (use as-is)
 and `beet modify`.
+
+## Checking plain lyrics with Claude
+
+When a track still has only plain lyrics (a `.txt` sidecar), ask Claude Code
+for a second look with the `check-lyrics` skill, deployed to
+`~/.claude/skills/check-lyrics/`. Run `/check-lyrics` in any Claude session,
+optionally with a beets query such as `albumartist:Blood Red Shoes`. It
+searches LRCLIB and lrcmux again with title and artist variants, checks each
+candidate against the track length and the plain words, and shows what it
+found. Nothing changes until you approve a candidate; it then writes the
+lyrics through `beet modify`, so the tag, the database and the `.lrc` stay in
+step. When nothing exists anywhere, it explains the last resort (aligning the
+plain text to the audio with a forced-alignment tool) without installing
+anything.
 
 ## Lyrics sidecars
 

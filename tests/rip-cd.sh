@@ -164,12 +164,14 @@ HOME=$home XDG_CONFIG_HOME=$home/.config XDG_STATE_HOME=$home/.local/state \
 	/bin/sh "$helper" --device "$device" </dev/null 2>"$test_dir/err" >/dev/null && fail 'A missing whipper must fail.'
 grep -q 'whipper is not installed' "$test_dir/err" || fail 'A missing whipper must say so.'
 
-run_helper --report >/dev/null 2>&1 && fail '--report without a query must fail.'
+BEET_LS='' run_helper --report >/dev/null 2>&1 && fail '--report on an empty library must fail.'
 reset_home
 mkdir -p "$home/Album"
 BEET_LS="Artist - Album (2001)	$home/Album	NL	Label	CAT1	123	Rock; Indie Rock" run_helper --report 'albumartist:Artist' >"$test_dir/out"
 grep -q '^  Release  NL · Label · CAT1 · barcode 123$' "$test_dir/out" || fail '--report must show the release.'
 grep -q '^  Genres   Rock; Indie Rock$' "$test_dir/out" || fail '--report must show the genres.'
+BEET_LS="Artist - Album (2001)	$home/Album	NL	Label	CAT1	123	Rock" run_helper --report >/dev/null
+grep -q "^beet ls -a -f \\\$id added-\$" "$calls" || fail '--report without a query must find the last album.'
 
 run_helper --bogus >/dev/null 2>&1 && fail 'An unknown option must fail.'
 
