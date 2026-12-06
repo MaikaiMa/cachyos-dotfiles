@@ -373,7 +373,7 @@ MusicBrainz plugin's own `genres` option stays off).
    where the track count questions are answered; re-rip Yellowcard's track
    06 with `rip-cd`.
 7. **Covers.** With MusicBrainz IDs in place, fetch art again
-   (`rip-cd --cover auto QUERY`, Apple Music first) and embed it as JPEG,
+   (`rip-cd --cover auto QUERY`, Cover Art Archive first) and embed it as JPEG,
    also for the five albums without one, which replaces the WebP images.
    Remove the old `Artist - Album.jpg` files first, or beets' filesystem
    source reuses them. Covers live only inside the files.

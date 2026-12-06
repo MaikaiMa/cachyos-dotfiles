@@ -161,9 +161,14 @@ and `beet modify`.
 
 ## Covers
 
-beets takes the cover from Apple Music first, then the Cover Art Archive,
-Amazon and AlbumArt.org. Apple serves the label's master artwork; the
-Cover Art Archive often holds scans of the sleeve with faded colours. The
+beets takes the cover from the Cover Art Archive first, then Apple Music,
+Amazon and AlbumArt.org. The Cover Art Archive belongs to MusicBrainz and
+holds images of exactly the matched release, or of another edition of the
+same album; they are uploaded by users, so quality varies from a clean
+master to a faded sleeve scan. Apple serves the label's master artwork, but
+when Apple lacks the album, beets takes Apple's first search hit, which is
+another album (an obscure Dutch debut got a single's cover), so Apple only
+comes in when the archive has nothing. The
 cover is scaled to at most 1500 px, saved as JPEG at quality 90 (about
 400-600 KB) and embedded in every track; no image file stays in the folder.
 Apple delivers 1200 px through beets: its highest-resolution address,
@@ -183,7 +188,8 @@ or fetch it again from the sources above, or replace it on another album:
 rip-cd --cover auto 'albumartist:Blood Red Shoes'
 ```
 
-For a larger Apple cover, open the album on music.apple.com, copy the
+A poor scan is worth replacing with Apple's artwork when Apple has the
+album. For a larger Apple cover, open the album on music.apple.com, copy the
 image address of the artwork and replace the size at its end, such as
 `600x600bb.webp`, with `3000x3000bb.jpg`; Apple serves the original up to
 that size.

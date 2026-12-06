@@ -25,10 +25,11 @@ paths:
 
 art_filename: cover
 
-# Covers live only inside the files: Apple's master artwork first (the
-# Cover Art Archive holds user scans of varying quality), at most 1500 px
-# JPEG at quality 90. Apple serves 1200 px here: beets' high_resolution URL
-# gets HTTP 400 since 2026. art_source records where the cover came from for
+# Covers live only inside the files, at most 1500 px JPEG at quality 90. The
+# Cover Art Archive first: it is tied to the MusicBrainz release, while
+# beets' iTunes source falls back to Apple's first search hit, another
+# album, when Apple lacks this one. Apple serves 1200 px here: beets'
+# high_resolution URL gets HTTP 400 since 2026. art_source records where the cover came from for
 # the rip-cd report; rip-cd --cover replaces a wrong one.
 fetchart:
   auto: yes
@@ -36,7 +37,7 @@ fetchart:
   maxwidth: 1500
   quality: 90
   store_source: yes
-  sources: [filesystem, itunes, coverart, amazon, albumart]
+  sources: [filesystem, coverart, itunes, amazon, albumart]
 
 embedart:
   auto: yes
