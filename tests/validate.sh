@@ -54,6 +54,8 @@ require_files \
 	chezmoi/dot_local/bin/executable_rip-cd \
 	chezmoi/dot_local/bin/executable_music-sync \
 	chezmoi/dot_local/bin/executable_music-lrc \
+	chezmoi/dot_config/beets/genres/whitelist.txt \
+	chezmoi/dot_config/beets/genres/canonical.yaml \
 	chezmoi/dot_config/systemd/user/niri.service.wants/symlink_dms.service \
 	chezmoi/dot_config/systemd/user/niri.service.wants/symlink_app-com.mitchellh.ghostty.service \
 	chezmoi/dot_config/systemd/user/default.target.wants/symlink_wallpaper-favorites.path \
@@ -281,6 +283,7 @@ require_files \
 	docs/proton-drive.md \
 	docs/music.md \
 	docs/writing.md \
+	docs/music-genres.md \
 	dms/look.json \
 	dms/plugin_settings.json \
 	dms/plugins.lock.json \
@@ -298,6 +301,7 @@ require_files \
 	scripts/setup-power-key.sh \
 	scripts/setup-sessions.sh \
 	scripts/build-vicinae-extensions.sh \
+	scripts/music-genres.sh \
 	system/greetd/config.toml \
 	system/pam.d/greetd \
 	system/local/bin/niri-session \
@@ -324,6 +328,7 @@ require_files \
 	tests/rip-cd.sh \
 	tests/music-sync.sh \
 	tests/music-lrc.sh \
+	tests/music-genres.sh \
 	tests/setup-greetd.sh \
 	tests/setup-z13-window.sh \
 	tests/sync-z13-window-color.sh \
@@ -527,6 +532,7 @@ tests/proton-drive-login.sh
 tests/rip-cd.sh
 tests/music-sync.sh
 tests/music-lrc.sh
+tests/music-genres.sh
 tests/setup-greetd.sh
 tests/setup-z13-window.sh
 tests/sync-z13-window-color.sh

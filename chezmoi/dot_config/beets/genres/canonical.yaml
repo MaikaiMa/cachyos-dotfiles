@@ -1,0 +1,154 @@
+# Canonicalization tree for the lastgenre plugin; docs/music-genres.md explains
+# it. Every name must be lowercase and appear once: beets looks a genre up by
+# exact lowercase match, after its built-in aliases have run (so "punk" arrives
+# here as "punk rock", "drum n bass" as "drum and bass", "hip-hop" as
+# "hip hop"). Leaves that are not in whitelist.txt collapse to their nearest
+# whitelisted ancestor.
+- rock:
+    - alternative rock:
+        - alternative
+        - grunge
+        - gothic rock
+        - gothic
+        - art rock
+        - progressive rock
+        - psychedelic rock
+        - post-punk
+        - noise rock
+        - funk rock
+    - pop rock:
+        - power pop
+        - jangle pop
+        - piano rock
+    - hard rock:
+        - glam rock
+        - stoner rock
+        - heavy rock
+        - southern rock
+    - post-grunge
+    - indie rock:
+        - indie
+        - britpop
+        - lo-fi
+        - garage rock
+        - garage rock revival
+        - post-punk revival
+        - dance-punk
+        - shoegaze
+        - dream pop
+    - soft rock:
+        - adult contemporary
+        - yacht rock
+    - electronic rock:
+        - electronicore
+        - industrial rock
+        - dance-rock
+        - synth-rock
+    - classic rock
+    - blues rock
+    - rock and roll
+- metal:
+    - nu metal
+    - alternative metal:
+        - alt-metal
+        - alt metal
+        - funk metal
+        - gothic metal
+        - industrial metal
+        - groove metal
+    - rap metal:
+        - rap rock
+        - rapcore
+    - metalcore:
+        - deathcore
+        - melodic metalcore
+        - djent
+    - heavy metal
+    - thrash metal
+    - death metal
+    - black metal
+    - power metal
+    - progressive metal
+    - symphonic metal
+- punk:
+    - pop punk:
+        - pop-punk
+        - punkpop
+        - easycore
+        - neon pop punk
+    - emo:
+        - emo pop
+        - emo-pop
+        - midwest emo
+        - screamo
+    - post-hardcore:
+        - melodic hardcore
+        - hardcore punk
+        - hardcore
+    - ska punk:
+        - ska
+        - ska-punk
+        - third wave ska
+    - punk rock
+    - skate punk
+    - melodic punk
+- pop:
+    - synth-pop:
+        - electropop
+        - electro-pop
+        - chillwave
+        - indietronica
+    - dance-pop:
+        - dance pop
+        - dance
+        - eurodance
+        - europop
+        - crunkcore
+    - indie pop:
+        - anti-folk
+        - twee pop
+        - bedroom pop
+    - teen pop
+    - art pop
+    - baroque pop
+- electronic:
+    - downtempo:
+        - chillout
+        - ambient
+        - lounge
+        - electronica
+    - trip hop
+    - breakbeat:
+        - big beat
+        - nu skool breaks
+    - drum and bass:
+        - liquid funk
+        - neurofunk
+        - jungle
+        - drumstep
+    - house
+    - techno
+    - trance
+    - future bass
+    - idm
+    - dubstep
+- hip hop:
+    - alternative hip hop:
+        - abstract hip hop
+        - jazz rap
+    - rap
+    - east coast hip hop
+    - west coast hip hop
+    - gangsta rap
+    - hardcore hip hop
+    - old school hip hop
+- folk:
+    - folk rock:
+        - indie folk
+        - folk pop
+        - americana
+    - singer-songwriter:
+        - acoustic
+        - accoustic
+        - acoustic rock
+    - folk punk

@@ -33,6 +33,7 @@ chezmoi/                  chezmoi source tree for home-directory files
   dot_config/vicinae/     launcher theme and glass, imported into settings.json; see docs/launcher.md
   dot_config/mimeapps.list default applications
   dot_config/xdg-terminals.list terminal for launcher-started terminal apps (Ghostty)
+  dot_config/beets/genres/ genre whitelist and canonical tree for beets lastgenre; see docs/music-genres.md
   dot_config/wallpapers/  wallpaper repositories cloned by wallpaper-favorites
   dot_gitconfig           Git credential helper
   private_dot_ssh/        SSH client configuration
@@ -63,6 +64,7 @@ docs/bookmarks.md         Raindrop.io bookmark launcher on Mod+Ctrl+Space, openi
 docs/proton-drive.md      Proton Drive: official CLI and an rclone mount on ~/ProtonDrive for Nautilus (ADR-0033)
 docs/music.md             music CDs: rip-cd with whipper and beets into ~/Music/CD, music-sync to Proton Drive (ADR-0034)
 docs/writing.md           Writing Tools: fix, rewrite, and translate with Ollama, Claude on request (ADR-0026)
+docs/music-genres.md      genre vocabulary and rules for the CD library; plan for the existing albums
 docs/desktop-migration.md phased plan for the Noctalia to DMS / greetd migration (ADR-0013, ADR-0015)
 tests/                    repository validation
 ```

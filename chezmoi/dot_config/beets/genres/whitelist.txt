@@ -1,0 +1,52 @@
+# Genre vocabulary for the lastgenre plugin; docs/music-genres.md explains it.
+# beets lowercases every line and writes the result in title case, so the
+# spelling here matches what beets writes. scripts/music-genres.sh reads the
+# section headings: names under "# Families" are families, the rest subgenres.
+
+# Families
+Rock
+Metal
+Punk
+Pop
+Electronic
+Hip Hop
+Folk
+
+# Rock
+Alternative Rock
+Pop Rock
+Hard Rock
+Post-Grunge
+Indie Rock
+Soft Rock
+Electronic Rock
+
+# Metal
+Nu Metal
+Alternative Metal
+Rap Metal
+Metalcore
+
+# Punk
+Pop Punk
+Emo
+Post-Hardcore
+Ska Punk
+
+# Pop
+Synth-Pop
+Dance-Pop
+Indie Pop
+
+# Electronic
+Downtempo
+Trip Hop
+Breakbeat
+Drum And Bass
+
+# Hip Hop
+Alternative Hip Hop
+
+# Folk
+Folk Rock
+Singer-Songwriter

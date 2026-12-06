@@ -124,7 +124,7 @@ enchant
 # Music CDs (ADR-0034, docs/music.md): whipper rips, beets tags and files.
 whipper
 beets
-flac # metaflac: the beets replaygain backend and music-lrc
+flac # metaflac: the beets replaygain backend, music-lrc and scripts/music-genres.sh
 python-pylast # beets lastgenre plugin
 python-beautifulsoup4 # beets lyrics plugin imports it at start-up
 python-langdetect # beets lyrics: records the lyrics language
