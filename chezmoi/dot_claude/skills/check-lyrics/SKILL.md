@@ -1,6 +1,6 @@
 ---
 name: check-lyrics
-description: Look for synced (LRC) lyrics for tracks in the ~/Music CD library that only have plain lyrics (a .txt sidecar) or none, and write a found version only after the user confirms. Use when the user asks to check, fix or double-check plain or missing lyrics, or runs /check-lyrics, optionally with a beets query such as 'albumartist:Blood Red Shoes'.
+description: Look for synced (LRC) lyrics for tracks in the ~/Music CD library that only have plain lyrics (a .txt sidecar), none, or synced lyrics whose timing does not fit the audio, and write a found version, or plain lyrics timed from the audio, only after the user confirms. Use when the user asks to check, fix or double-check plain, missing or badly timed lyrics, or runs /check-lyrics, optionally with a beets query such as 'albumartist:Blood Red Shoes'.
 ---
 
 # Check plain lyrics
@@ -24,6 +24,11 @@ Scope: the beets query the user gave, or the whole library.
   instrumentals with `lyrics_instrumental`; skip tracks where
   `beet ls -f '$lyrics_instrumental' path:FILE` prints `True` or `1`. Ask
   before spending time on tracks without lyrics, since many are instrumental.
+- Badly timed synced lyrics: with a query, also run `music-lrc-check` on
+  each album folder. Tracks it reports as `off` get the same search as
+  plain ones, and their current `.lrc` counts as the plain words to compare
+  against. Ask before checking the whole library: it takes 5 to 15 seconds
+  per track.
 
 For each track read `beet ls -f '$artist|$title|$album|$length' path:FILE`.
 Report the list first: how many tracks, per album.
@@ -52,11 +57,17 @@ Accept a candidate only when all hold:
 - the words match the existing plain lyrics (when there are any): compare
   the lines without timestamps and give a rough match percentage; a
   different song or a live version shows up here;
-- it is lyrics, not a placeholder ("instrumental", "lyrics not available").
+- it is lyrics, not a placeholder ("instrumental", "lyrics not available");
+- the timing fits the audio: save the candidate to a temporary file and run
+  `music-lrc-check --lrc "$candidate" "$file"` (5 to 15 seconds per track).
+  Exit 0 (`fits`) passes; exit 1 (`off`) rejects the candidate, because it
+  was timed against another recording; exit 2 (`unsure`, whisper heard too
+  few lines) passes only when every other check holds, and say so. Run the
+  candidates of one track one after another, not in parallel.
 
-Show the user, per track: source, match percentage, the duration check, and
-the first three timestamped lines. Recommend one candidate per track, or
-say that none is good enough.
+Show the user, per track: source, match percentage, the duration check, the
+`music-lrc-check` line, and the first three timestamped lines. Recommend one
+candidate per track, or say that none is good enough.
 
 ## 4. Write after confirmation
 
@@ -74,9 +85,13 @@ user to push the changes with `music-sync`.
 
 ## 5. When nothing is found
 
-Say so per track. As a last resort, plain lyrics can be aligned to the audio
-with a forced-alignment tool (stable-ts or WhisperX, both Python packages
-outside the official repositories; quality drops with loud guitars). Only
-describe this option; do not install anything without the user's explicit
-go-ahead, and follow the dotfiles rule that packages are recorded in
-`packages/` first.
+Say so per track. For tracks with plain lyrics, offer to time those lyrics
+from the audio with `music-lrc-align FILE` (about 30 seconds per track; run
+tracks one after another). It saves the result to
+`~/.cache/music-lrc-align/ARTIST/ALBUM/TRACK.lrc` and reports `good` or
+`rough`. Show the verdict and the first three timestamped lines, and say
+that a rough result has lines that are only guessed. Only after the user
+approves a track, store it with `music-lrc-align --write FILE` (add
+`--force` for an approved rough result); it writes through `beet modify`
+and keeps the plain lyrics in the cache folder. Check afterwards that the
+`.lrc` exists and the `.txt` is gone, and tell the user to run `music-sync`.

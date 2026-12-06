@@ -58,6 +58,9 @@ require_files \
 	chezmoi/dot_local/bin/executable_rip-vote \
 	chezmoi/dot_local/bin/executable_music-sync \
 	chezmoi/dot_local/bin/executable_music-lrc \
+	chezmoi/dot_local/bin/executable_music-lrc-check \
+	chezmoi/dot_local/bin/executable_music-lrc-align \
+	chezmoi/dot_local/lib/music-lrc/align.py \
 	chezmoi/dot_local/bin/executable_music-riptag \
 	chezmoi/dot_local/bin/executable_music-genre \
 	chezmoi/dot_local/bin/executable_anytype-cd \
@@ -340,6 +343,8 @@ require_files \
 	tests/rip-repair.sh \
 	tests/music-sync.sh \
 	tests/music-lrc.sh \
+	tests/music-lrc-check.sh \
+	tests/music-lrc-align.sh \
 	tests/music-riptag.sh \
 	tests/music-genre.sh \
 	tests/music-genres.sh \
@@ -494,6 +499,8 @@ shellcheck chezmoi/dot_local/bin/executable_focus-or-spawn \
 	chezmoi/dot_local/bin/executable_rip-repair \
 	chezmoi/dot_local/bin/executable_music-sync \
 	chezmoi/dot_local/bin/executable_music-lrc \
+	chezmoi/dot_local/bin/executable_music-lrc-check \
+	chezmoi/dot_local/bin/executable_music-lrc-align \
 	chezmoi/dot_local/bin/executable_music-riptag \
 	chezmoi/dot_local/bin/executable_music-genre \
 	chezmoi/dot_local/bin/executable_anytype-cd \
@@ -520,6 +527,8 @@ shfmt -d scripts/*.sh tests/*.sh \
 	chezmoi/dot_local/bin/executable_rip-repair \
 	chezmoi/dot_local/bin/executable_music-sync \
 	chezmoi/dot_local/bin/executable_music-lrc \
+	chezmoi/dot_local/bin/executable_music-lrc-check \
+	chezmoi/dot_local/bin/executable_music-lrc-align \
 	chezmoi/dot_local/bin/executable_music-riptag \
 	chezmoi/dot_local/bin/executable_music-genre \
 	chezmoi/dot_local/bin/executable_anytype-cd \
@@ -537,6 +546,9 @@ shfmt -d scripts/*.sh tests/*.sh \
 	chezmoi/dot_config/vicinae/modify_settings.json \
 	system/local/bin/niri-session \
 	system/local/bin/steam-session
+
+python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' \
+	chezmoi/dot_local/lib/music-lrc/align.py
 
 chezmoi --source chezmoi execute-template \
 	<chezmoi/dot_config/chezmoi/chezmoi.toml.tmpl >/dev/null
@@ -558,6 +570,8 @@ tests/rip-cd.sh
 tests/rip-repair.sh
 tests/music-sync.sh
 tests/music-lrc.sh
+tests/music-lrc-check.sh
+tests/music-lrc-align.sh
 tests/music-riptag.sh
 tests/music-genre.sh
 tests/music-genres.sh

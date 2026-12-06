@@ -273,11 +273,74 @@ for a second look with the `check-lyrics` skill, deployed to
 optionally with a beets query such as `albumartist:Blood Red Shoes`. It
 searches LRCLIB and lrcmux again with title and artist variants, checks each
 candidate against the track length and the plain words, and shows what it
-found. Nothing changes until you approve a candidate; it then writes the
-lyrics through `beet modify`, so the tag, the database and the `.lrc` stay in
-step. When nothing exists anywhere, it explains the last resort (aligning the
-plain text to the audio with a forced-alignment tool) without installing
-anything.
+found. Every candidate must also pass `music-lrc-check` (below), which
+rejects lyrics timed against another recording of the song. Nothing changes
+until you approve a candidate; it then writes the lyrics through
+`beet modify`, so the tag, the database and the `.lrc` stay in step. When
+nothing exists anywhere, it offers to time the plain lyrics from the audio
+with `music-lrc-align` (below).
+
+## Checking lyrics timing
+
+Synced lyrics on LRCLIB are often timed against another release: a live
+take, a radio edit, a compilation with a longer intro. Their last timestamp
+can still fall inside the track, so a length check does not catch them.
+`music-lrc-check` listens instead: whisper-cpp transcribes the track without
+seeing the lyrics, and every LRC line is matched to the moment its words are
+heard. It reports `fits` (exit 0), `off` with the median offset and any drift
+(exit 1), or `unsure` when whisper heard too few lines (exit 2).
+
+```fish
+music-lrc-check ~/Music/Artist/Album/'01 - Track.flac'
+music-lrc-check --lrc candidate.lrc ~/Music/Artist/Album/'01 - Track.flac'
+music-lrc-check -v ~/Music/Artist
+```
+
+A folder checks every track below it that has a `.lrc` sidecar; `-v` prints
+the offset of each line. A track takes about 5 seconds on the Radeon GPU
+through `ggml-vulkan`, which whisper-cpp picks up by itself, or about 15
+seconds on 8 CPU threads (`MUSIC_LRC_CHECK_THREADS`). Without `-sns` whisper
+hears rock vocals as "(singing in foreign language)", and its word timestamps
+only come from DTW with flash attention off; the helper sets both.
+
+The helper needs `whisper-cpp` and `ggml-vulkan` (`packages/pacman.txt`) and
+an English model, by default `ggml-small.en.bin` (466 MiB) from the
+whisper.cpp model page on Hugging Face. Download it once:
+
+```fish
+mkdir -p ~/.local/share/whisper-cpp/models
+curl -fL -o ~/.local/share/whisper-cpp/models/ggml-small.en.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.en.bin
+```
+
+Another model can be set with `MUSIC_LRC_CHECK_MODEL`; `ggml-large-v3-turbo`
+was tried and timed no better than `small.en`.
+
+## Making synced lyrics from plain ones
+
+When no synced lyrics exist anywhere, `music-lrc-align` times the plain
+lyrics from the audio. whisper-cpp transcribes the track twice: once with the
+lyrics as a prompt carried through the whole song, which hears the most, and
+once without, which confirms it. Every line gets the moment its words are
+heard; lines neither run heard are placed between their neighbours. On one
+test album, 77 % of the lines landed within a second of hand-made LRC files.
+Repeated one-word shouts are the weak spot: whisper tends to skip them.
+
+```fish
+music-lrc-align ~/Music/Artist/Album
+music-lrc-align --write ~/Music/Artist/Album/'04 - Track.flac'
+```
+
+It handles every track with a `.txt` sidecar and reports `good` (at least
+70 % of the lines heard and no more than 4 guessed lines in a row) or
+`rough`. Without `--write` nothing in the library changes: the result goes
+to `~/.cache/music-lrc-align/ARTIST/ALBUM/TRACK.lrc` for review. With
+`--write`, good results are stored through `beet modify` with
+`lyrics_backend=music-lrc-align`, so the tag, the database and the `.lrc`
+sidecar stay in step and the `.txt` goes away; `--force` stores rough ones
+too. The plain lyrics stay in the cache folder as `TRACK.txt`; to go back,
+store them again with `beet modify -y path:TRACK.flac lyrics="$(cat TRACK.txt)"`.
+A track takes about 30 seconds on the GPU; it uses the same model and
+settings as `music-lrc-check`.
 
 ## Lyrics sidecars
 

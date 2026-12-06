@@ -1,0 +1,147 @@
+#!/bin/sh
+# Check synced lyrics against the audio (docs/music.md): whisper-cpp
+# transcribes the track without seeing the lyrics, and every LRC line is
+# matched to the moment its words are heard. The check-lyrics skill runs it
+# before a borrowed LRC is accepted; on a folder it audits the LRC sidecars
+# already in the library.
+set -eu
+
+model=${MUSIC_LRC_CHECK_MODEL:-$HOME/.local/share/whisper-cpp/models/ggml-small.en.bin}
+threads=${MUSIC_LRC_CHECK_THREADS:-8}
+
+usage() {
+	cat <<'EOF'
+Usage: music-lrc-check [-v] [--lrc FILE.lrc] TRACK.flac
+       music-lrc-check [-v] FOLDER...
+
+Transcribes TRACK.flac with whisper-cpp and compares the timestamps of its
+synced lyrics (the .lrc sidecar, or FILE.lrc) with when the words are heard.
+With a folder, checks every track below it that has a .lrc sidecar.
+
+  --lrc FILE  check FILE instead of the track's sidecar (one track only)
+  -v          print the offset of every line
+
+Exit status: 0 the timing fits, 1 it does not, 2 too few lines were heard to
+tell, 3 usage or setup error. For several tracks, the worst result counts.
+
+Environment: MUSIC_LRC_CHECK_MODEL (default ggml-small.en.bin in
+~/.local/share/whisper-cpp/models), MUSIC_LRC_CHECK_THREADS (default 8).
+EOF
+}
+
+die() {
+	printf 'music-lrc-check: %s\n' "$1" >&2
+	exit 3
+}
+
+require() {
+	command -v "$1" >/dev/null 2>&1 || die "$1 is missing; install $2 (packages/pacman.txt)."
+}
+
+# whisper-cli needs a DTW preset that matches the model for word timestamps.
+dtw_preset() {
+	name=${1##*/}
+	name=${name#ggml-}
+	name=${name%.bin}
+	case $name in
+	tiny | tiny.en | base | base.en | small | small.en | medium | medium.en) printf '%s' "$name" ;;
+	large-v1 | large-v2 | large-v3 | large-v3-turbo) printf '%s' "$name" | tr - . ;;
+	*) printf '' ;;
+	esac
+}
+
+verbose=0
+lrc=
+while [ $# -gt 0 ]; do
+	case $1 in
+	-h | --help)
+		usage
+		exit 0
+		;;
+	-v) verbose=1 ;;
+	--lrc)
+		[ $# -ge 2 ] || die '--lrc needs a file.'
+		lrc=$2
+		shift
+		;;
+	--)
+		shift
+		break
+		;;
+	-*) die "unknown option: $1" ;;
+	*) break ;;
+	esac
+	shift
+done
+[ $# -ge 1 ] || {
+	usage >&2
+	exit 3
+}
+if [ -n "$lrc" ]; then
+	[ $# -eq 1 ] && [ -f "$1" ] || die '--lrc takes exactly one track.'
+	[ -f "$lrc" ] || die "no such file: $lrc"
+fi
+
+require ffmpeg ffmpeg
+require whisper-cli whisper-cpp
+require python3 python
+aligner=$(dirname -- "$0")/../lib/music-lrc/align.py
+[ -f "$aligner" ] || die "missing $aligner; apply chezmoi."
+[ -f "$model" ] || die "no whisper model at $model; see docs/music.md."
+preset=$(dtw_preset "$model")
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT HUP INT TERM
+
+check_track() {
+	track=$1
+	lyrics=$2
+	ffmpeg -nostdin -v error -y -i "$track" -ac 1 -ar 16000 "$work/audio.wav" ||
+		die "ffmpeg could not read $track"
+	set -- -m "$model" -f "$work/audio.wav" -t "$threads" -l en -ml 1 -sow -sns -ojf -of "$work/heard" -np
+	if [ -n "$preset" ]; then
+		set -- "$@" -dtw "$preset" -nfa
+	fi
+	whisper-cli "$@" >"$work/whisper.log" 2>&1 || {
+		cat "$work/whisper.log" >&2
+		die "whisper-cli failed on $track"
+	}
+	python3 -I "$aligner" check "$lyrics" "$work/heard.json" "${track##*/}" "$verbose"
+}
+
+worst=0
+note() {
+	if [ "$1" -eq 1 ] || { [ "$1" -eq 2 ] && [ "$worst" -eq 0 ]; }; then
+		worst=$1
+	fi
+}
+
+if [ -n "$lrc" ]; then
+	status=0
+	check_track "$1" "$lrc" || status=$?
+	exit "$status"
+fi
+
+for target; do
+	if [ -f "$target" ]; then
+		sidecar=${target%.*}.lrc
+		[ -f "$sidecar" ] || die "no .lrc sidecar for $target"
+		status=0
+		check_track "$target" "$sidecar" || status=$?
+		[ "$status" -le 2 ] || exit "$status"
+		note "$status"
+	elif [ -d "$target" ]; then
+		find "$target" -mindepth 1 -name '.*' -prune -o -name '*.lrc' -print | sort >"$work/list"
+		while IFS= read -r sidecar; do
+			track=${sidecar%.lrc}.flac
+			[ -f "$track" ] || continue
+			status=0
+			check_track "$track" "$sidecar" </dev/null || status=$?
+			[ "$status" -le 2 ] || exit "$status"
+			note "$status"
+		done <"$work/list"
+	else
+		die "no such file or folder: $target"
+	fi
+done
+exit "$worst"

@@ -133,3 +133,7 @@ imagemagick # rip-cd --cover: scale and convert a cover; cover size in the repor
 chafa # rip-cd report: draws the cover in the terminal
 libcdio-paranoia # rip-repair: cd-paranoia reads a damaged track again
 python-numpy # rip-vote: per-sample majority of several reads
+whisper-cpp # music-lrc-check: hears when lyric lines are sung
+ggml-vulkan # whisper-cpp on the Radeon GPU: a track in 5 s instead of 15 s
+ffmpeg # music-lrc-check: decodes a track to 16 kHz WAV for whisper-cpp
+python # music-lrc-check: matches LRC lines to the heard words
