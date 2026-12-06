@@ -74,23 +74,39 @@ Then start the mount:
 systemctl --user daemon-reload; and systemctl --user start proton-drive-mount.service
 ```
 
-After that it mounts at every login. A FUSE mount inside the home folder
+After that it mounts at every login, once NetworkManager reports a
+connection: the unit waits up to 15 minutes for one. A FUSE mount inside the home folder
 shows up in the Nautilus sidebar on its own; bookmark `~/ProtonDrive` if it
 does not. Files are cached in `~/.cache/rclone` while they are open, so
 editing in place works.
+
+### When the mount fails
+
+The mount does not restart itself: a failed login does not fix itself, and
+retrying it makes Proton block the account for unusual activity. Instead,
+`proton-drive-login.service` runs and sends a notification:
+
+| Notification | Cause | Click |
+| --- | --- | --- |
+| Proton Drive needs a 2FA code | the saved session expired (`422 ... /auth/v4/2fa`) | Enter code |
+| Proton Drive rejected the password | the password changed | none; update the remote with `rclone config` |
+| Proton Drive is not mounted: no network | still offline after 15 minutes | Retry |
+| Proton Drive is not mounted, with the last error | anything else | Retry |
+
+"Enter code" opens a small floating window that asks for the current 2FA
+code, logs rclone in and starts the mount; it allows three codes. The same
+prompt works from any terminal:
+
+```fish
+proton-drive-login
+```
 
 ### Things to know
 
 - `~/.config/rclone/rclone.conf` holds the Proton password, obscured but not
   encrypted, readable only by you. It is machine-local and never belongs in
   this repository.
-- Proton can block a login that comes too often from one place as "unusual
-  activity". The service therefore waits five minutes before a restart and
-  gives up after three failed starts in an hour. A `422 ... /auth/v4/2fa`
-  error means the stored session is gone: repeat the `rclone lsd` login above
-  with a fresh code, then run
-  `systemctl --user reset-failed proton-drive-mount.service` and start it.
-  When the mount fails, read why before restarting it by hand:
+- When the notification is not enough, read the mount's log:
 
 ```fish
 journalctl --user -u proton-drive-mount.service -n 50
@@ -105,5 +121,6 @@ journalctl --user -u proton-drive-mount.service -n 50
 ## When the official client arrives
 
 Proton has announced a Linux desktop client with sync. When it is out, try
-it, and if it works in Nautilus, remove the rclone unit, its enable link, and
-the `rclone` and `fuse3` entries, and supersede ADR-0033.
+it, and if it works in Nautilus, remove the rclone unit, its enable link,
+`proton-drive-login` with its unit, test and window rule, and the `rclone`
+and `fuse3` entries, and supersede ADR-0033.

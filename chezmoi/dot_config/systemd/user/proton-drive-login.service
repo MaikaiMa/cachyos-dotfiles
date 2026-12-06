@@ -1,0 +1,6 @@
+[Unit]
+Description=Report why the Proton Drive mount failed and offer a 2FA login (ADR-0033)
+
+[Service]
+Type=exec
+ExecStart=%h/.local/bin/proton-drive-login --on-failure

@@ -74,6 +74,8 @@ claude-desktop # Claude Desktop, Mod3+A keybind
 proton-pass # private password manager, Mod3+P keybind (ADR-0031)
 rclone # mounts Proton Drive on ~/ProtonDrive for Nautilus (ADR-0033)
 fuse3 # fusermount3 for the rclone mount
+networkmanager # nm-online: the Proton Drive mount waits for a connection; profile-provided
+libnotify # notify-send in proton-drive-login and url-router
 
 # Terminal editor: Neovim with LazyVim (ADR-0018); Zed stays the main editor.
 neovim

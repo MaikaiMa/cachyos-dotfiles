@@ -1,0 +1,125 @@
+#!/bin/sh
+# Get the Proton Drive mount going again (ADR-0033, docs/proton-drive.md).
+#   proton-drive-login               ask for a 2FA code, log rclone in, start the mount
+#   proton-drive-login --on-failure  run by proton-drive-login.service when the
+#                                    mount fails: notify why, and on a click open
+#                                    the code prompt or retry the mount
+set -eu
+
+unit=proton-drive-mount.service
+app_name="Proton Drive"
+prompt_class=dev.dotfiles.ProtonDriveLogin
+
+usage() {
+	printf 'Usage: %s [--on-failure]\n' "${0##*/}" >&2
+}
+
+failure_log() {
+	invocation=$(systemctl --user show --property=InvocationID --value "$unit" 2>/dev/null || true)
+	[ -n "$invocation" ] || return 0
+	journalctl --user "_SYSTEMD_INVOCATION_ID=$invocation" --output=cat --no-pager 2>/dev/null || true
+}
+
+# Prints 2fa, password, offline or other.
+classify() {
+	log=$1
+	case $log in
+	*/auth/v4/2fa*) printf '2fa\n' ;;
+	*"Incorrect login credentials"*) printf 'password\n' ;;
+	*)
+		if nm-online -q -x -t 0 >/dev/null 2>&1; then
+			printf 'other\n'
+		else
+			printf 'offline\n'
+		fi
+		;;
+	esac
+}
+
+# Prints the key of the clicked action, or nothing when the notification is
+# dismissed.
+ask() {
+	summary=$1
+	body=$2
+	shift 2
+	notify-send --app-name="$app_name" --wait "$@" "$summary" "$body" 2>/dev/null || true
+}
+
+retry_mount() {
+	systemctl --user reset-failed "$unit" || true
+	systemctl --user start --no-block "$unit"
+}
+
+on_failure() {
+	# At login the mount can fail before the bar owns the notification name.
+	gdbus wait --session --timeout 120 org.freedesktop.Notifications >/dev/null 2>&1 || true
+	log=$(failure_log)
+	case $(classify "$log") in
+	2fa)
+		choice=$(ask "Proton Drive needs a 2FA code" \
+			"The saved login has expired, so ~/ProtonDrive is not mounted." \
+			--action=login="Enter code")
+		if [ "$choice" = login ]; then
+			exec ghostty --class="$prompt_class" --title="Proton Drive login" -e "$0"
+		fi
+		;;
+	password)
+		ask "Proton Drive rejected the password" \
+			"Update the proton remote with rclone config; see docs/proton-drive.md." >/dev/null
+		;;
+	offline)
+		choice=$(ask "Proton Drive is not mounted" \
+			"There was no network connection. Retry once you are online." \
+			--action=retry="Retry")
+		[ "$choice" != retry ] || retry_mount
+		;;
+	*)
+		reason=$(printf '%s\n' "$log" | grep -E 'ERROR|CRITICAL' | tail -n 1 | cut -c 1-200)
+		choice=$(ask "Proton Drive is not mounted" \
+			"${reason:-The mount stopped. See journalctl --user -u $unit.}" \
+			--action=retry="Retry")
+		[ "$choice" != retry ] || retry_mount
+		;;
+	esac
+}
+
+prompt_login() {
+	printf '%s\n\n' 'Proton Drive needs a new login for the mount on ~/ProtonDrive.'
+	attempts=0
+	while [ "$attempts" -lt 3 ]; do
+		printf '2FA code: '
+		IFS= read -r code || exit 1
+		case $code in
+		[0-9][0-9][0-9][0-9][0-9][0-9]) ;;
+		*)
+			printf '%s\n' 'Enter the six digits from your authenticator.'
+			continue
+			;;
+		esac
+		attempts=$((attempts + 1))
+		# The environment, unlike a flag, keeps the code out of the process list.
+		if RCLONE_CONFIG_PROTON_2FA=$code rclone lsd proton: >/dev/null; then
+			systemctl --user reset-failed "$unit" || true
+			if systemctl --user start "$unit"; then
+				printf '\n%s\n' 'Logged in; ~/ProtonDrive is mounted.'
+				sleep 2
+				return 0
+			fi
+			printf '\n%s\n' "Logged in, but the mount did not start: journalctl --user -u $unit"
+			break
+		fi
+		printf '%s\n' 'Proton did not accept that code.'
+	done
+	printf '%s' 'Press Enter to close.'
+	IFS= read -r _ || true
+	return 1
+}
+
+case ${1-} in
+'') prompt_login ;;
+--on-failure) on_failure ;;
+*)
+	usage
+	exit 2
+	;;
+esac

@@ -48,6 +48,8 @@ require_files \
 	chezmoi/dot_config/systemd/user/proton-pass-ssh-agent.service \
 	chezmoi/dot_config/systemd/user/default.target.wants/symlink_proton-drive-mount.service \
 	chezmoi/dot_config/systemd/user/proton-drive-mount.service \
+	chezmoi/dot_config/systemd/user/proton-drive-login.service \
+	chezmoi/dot_local/bin/executable_proton-drive-login \
 	chezmoi/dot_config/systemd/user/niri.service.wants/symlink_dms.service \
 	chezmoi/dot_config/systemd/user/niri.service.wants/symlink_app-com.mitchellh.ghostty.service \
 	chezmoi/dot_config/systemd/user/default.target.wants/symlink_wallpaper-favorites.path \
@@ -312,6 +314,7 @@ require_files \
 	tests/fish-docs.sh \
 	tests/focus-or-spawn.sh \
 	tests/url-router.sh \
+	tests/proton-drive-login.sh \
 	tests/setup-greetd.sh \
 	tests/setup-z13-window.sh \
 	tests/sync-z13-window-color.sh \
@@ -457,6 +460,7 @@ tests/fish-docs.sh
 
 shellcheck chezmoi/dot_local/bin/executable_focus-or-spawn \
 	chezmoi/dot_local/bin/executable_url-router \
+	chezmoi/dot_local/bin/executable_proton-drive-login \
 	chezmoi/dot_local/bin/executable_sync-z13-window-color \
 	chezmoi/dot_local/bin/executable_wallpaper-favorites \
 	chezmoi/dot_local/bin/executable_xwayland-scaled \
@@ -474,6 +478,7 @@ shellcheck chezmoi/dot_local/bin/executable_focus-or-spawn \
 shfmt -d scripts/*.sh tests/*.sh \
 	chezmoi/dot_local/bin/executable_focus-or-spawn \
 	chezmoi/dot_local/bin/executable_url-router \
+	chezmoi/dot_local/bin/executable_proton-drive-login \
 	chezmoi/dot_local/bin/executable_sync-z13-window-color \
 	chezmoi/dot_local/bin/executable_wallpaper-favorites \
 	chezmoi/dot_local/bin/executable_xwayland-scaled \
@@ -503,6 +508,7 @@ tests/dms-clipboard-settings.sh
 tests/vicinae-settings.sh
 tests/focus-or-spawn.sh
 tests/url-router.sh
+tests/proton-drive-login.sh
 tests/setup-greetd.sh
 tests/setup-z13-window.sh
 tests/sync-z13-window-color.sh

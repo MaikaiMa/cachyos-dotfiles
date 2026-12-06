@@ -34,9 +34,14 @@ unit `proton-drive-mount.service`, wanted by `default.target`. The unit:
 - runs `rclone mount` as `Type=notify` with `--vfs-cache-mode full`, so
   applications can edit files in place, and with the backend's metadata
   cache off, as the rclone docs require for a mount;
-- restarts after five minutes, not seconds, and gives up after three failed
-  starts in an hour, because rapid repeated logins make Proton block the
-  account for unusual activity and a failed login does not fix itself.
+- waits up to 15 minutes for `nm-online` before mounting, because a user
+  unit cannot order itself after the system's `network-online.target`;
+- does not restart itself, because rapid repeated logins make Proton block
+  the account for unusual activity and a failed login does not fix itself.
+  `OnFailure=` starts `proton-drive-login.service`, whose helper reads the
+  failed invocation's log and notifies: an expired session offers a 2FA
+  prompt in a floating Ghostty window that logs rclone in and starts the
+  mount; other failures offer a retry.
 
 The rclone configuration and its credentials stay machine-local and out of
 the repository. The CLI remains the tool for transfers that matter.
@@ -46,6 +51,11 @@ the repository. The CLI remains the tool for transfers that matter.
 - Two separate sign-ins: `proton-drive auth login`, and `rclone config`
   followed by one manual `rclone lsd` with a fresh 2FA code, because the
   wizard stores answers without logging in (observed on first setup).
+- A mount that drops during the session stays down until the notification's
+  retry is clicked; there is no silent recovery.
+- Recognising an expired session depends on rclone's error text
+  (`/auth/v4/2fa`); if rclone changes it, the helper falls back to the
+  generic notification with a retry.
 - `rclone.conf` contains the Proton password obscured, not encrypted. 2FA
   still protects the account as long as the 2FA secret is not stored there.
   rclone's config encryption is not used: the unattended unit would need a
