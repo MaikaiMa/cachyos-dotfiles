@@ -62,11 +62,14 @@ other setting on the command line, so the file only holds drive data.
 
 ### Library location and sync
 
-The beets library lives locally in `~/Music/CD`; beets imports, tags and
-moves files only there. The library database stays in beets' default place,
+The beets library lives locally in `~/Music`; beets imports, tags and
+moves files only there. `~/Music` holds nothing but this library, with no
+`CD/` or `FLAC/` level: those folders exist only on Drive, and ripped CDs go
+to `proton:Music/CD`, never to `proton:Music/FLAC`. (Amended 2026-12-06:
+the first version used `~/Music/CD` locally.) The library database stays in beets' default place,
 `~/.config/beets/library.db`, outside the synced tree.
 
-The managed helper `music-sync` pushes `~/Music/CD` to `proton:Music/CD`
+The managed helper `music-sync` pushes `~/Music` to `proton:Music/CD`
 with `rclone copy --checksum`. Copy never deletes a remote file, so an
 incomplete local tree, a typo, or a re-tag that renames a folder can at worst
 leave a stale copy behind on Drive. `--checksum` is needed because Proton
@@ -99,7 +102,7 @@ typed confirmation, and moves deleted files to a dated folder under
 - `music-sync` hashes the whole local library on every run, which costs
   about a minute of disk reads at the current size.
 - The existing 60 albums are not in the beets library yet. Bringing them in
-  means copying them to `~/Music/CD` and importing them with beets, which
+  means copying them to `~/Music` and importing them with beets, which
   may rename folders; until then `--mirror` must not be used.
 - The drive offset must be found once per drive before the first rip.
 

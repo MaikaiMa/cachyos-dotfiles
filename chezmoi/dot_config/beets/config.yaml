@@ -1,6 +1,6 @@
-# beets 2.14: tags and files ripped CDs into ~/Music/CD (ADR-0034, docs/music.md).
+# beets 2.14: tags and files ripped CDs into ~/Music (ADR-0034, docs/music.md).
 # The library database stays in the default ~/.config/beets/library.db.
-directory: ~/Music/CD
+directory: ~/Music
 
 plugins:
   - musicbrainz

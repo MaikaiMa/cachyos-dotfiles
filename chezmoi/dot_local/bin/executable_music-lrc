@@ -6,14 +6,14 @@
 set -eu
 
 self=$0
-library=${MUSIC_LRC_LIBRARY:-$HOME/Music/CD}
+library=${MUSIC_LRC_LIBRARY:-$HOME/Music}
 
 usage() {
 	cat <<'EOF'
 Usage: music-lrc [--force] [FOLDER | FILE.flac]...
        music-lrc --follow move|copy OLD NEW
 
-Writes the embedded LYRICS tag of each FLAC (default folder: ~/Music/CD) to a
+Writes the embedded LYRICS tag of each FLAC (default folder: ~/Music) to a
 sidecar with the track's name: .lrc for synced lyrics, .txt for plain ones.
 A sidecar that is newer than its track and differs is kept, unless --force.
 

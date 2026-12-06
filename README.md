@@ -62,7 +62,7 @@ docs/launcher.md          Vicinae launcher, clipboard history, and Handy dictati
 docs/browsers.md          URL router: links to the private or work browser by rule (ADR-0032)
 docs/bookmarks.md         Raindrop.io bookmark launcher on Mod+Ctrl+Space, opening through the URL router
 docs/proton-drive.md      Proton Drive: official CLI and an rclone mount on ~/ProtonDrive for Nautilus (ADR-0033)
-docs/music.md             music CDs: rip-cd with whipper and beets into ~/Music/CD, music-sync to Proton Drive (ADR-0034)
+docs/music.md             music CDs: rip-cd with whipper and beets into ~/Music, music-sync to Proton Drive (ADR-0034)
 docs/writing.md           Writing Tools: fix, rewrite, and translate with Ollama, Claude on request (ADR-0026)
 docs/music-genres.md      genre vocabulary and rules for the CD library; plan for the existing albums
 docs/desktop-migration.md phased plan for the Noctalia to DMS / greetd migration (ADR-0013, ADR-0015)
@@ -310,7 +310,7 @@ own Linux client. Both need a one-time sign-in; see
 
 ## Music CDs
 
-`rip-cd` rips a CD with whipper and files it into `~/Music/CD` with beets,
+`rip-cd` rips a CD with whipper and files it into `~/Music` with beets,
 including MusicBrainz tags, cover art, synced lyrics (embedded and as `.lrc`
 sidecars through `music-lrc`) and genres; `music-sync`
 copies the library to Proton Drive. The drive offset is set once per drive;

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Rip an audio CD with whipper and file it into ~/Music/CD with beets
+# Rip an audio CD with whipper and file it into ~/Music with beets
 # (ADR-0034, docs/music.md).
 set -eu
 
@@ -16,7 +16,7 @@ Usage: rip-cd [--barcode CODE | --release MBID] [--device DEV] [--no-import]
        rip-cd --resume [--barcode CODE | --release MBID] [--multi-disc]
        rip-cd --discard
 
-Rips the CD in the drive to ~/Music/.rip-staging, imports it into ~/Music/CD
+Rips the CD in the drive to ~/Music/.rip-staging, imports it into ~/Music
 with beets, and removes the staging copy once beets has taken every track.
 
   --barcode CODE  match the release with this barcode (from the CD case)
@@ -173,7 +173,7 @@ import_rips() {
 		return 1
 	fi
 	rmdir "$staging" 2>/dev/null || true
-	printf '%s\n' 'Imported into ~/Music/CD. Push it to Proton Drive with: music-sync'
+	printf '%s\n' 'Imported into ~/Music. Push it to Proton Drive with: music-sync'
 }
 
 mode=rip

@@ -1,6 +1,6 @@
 # Music genres
 
-The genre rules for the CD library in `~/Music/CD` (mirrored to
+The genre rules for the CD library in `~/Music` (mirrored to
 `proton:Music/CD`), the vocabulary that beets and
 [`scripts/music-genres.sh`](../scripts/music-genres.sh) share, and the plan to
 bring the 60 albums that already exist in line. The rip flow itself (whipper,
@@ -292,7 +292,7 @@ Other findings that matter for the next steps:
 
 ### Two approaches
 
-**(a) Import the library into beets.** Copy the library to `~/Music/CD`, run
+**(a) Import the library into beets.** Copy the library to `~/Music`, run
 `beet import` with MusicBrainz matching and apply the genre table afterwards.
 It gains MusicBrainz IDs, label, catalogue number, barcode and ISRCs where
 MusicBrainz has them, and lets beets handle covers, lyrics and later rips the
@@ -334,19 +334,19 @@ genres already in the files. beets reads the separate GENRE fields into its
    the last step.
 
    ```fish
-   rclone copy --progress proton:Music/CD ~/Music/CD
+   rclone copy --progress proton:Music/CD ~/Music
    ```
 
 3. **Review the genre changes** without writing anything:
 
    ```fish
-   ./scripts/music-genres.sh ~/Music/CD
+   ./scripts/music-genres.sh ~/Music
    ```
 
 4. **Map the genres:**
 
    ```fish
-   ./scripts/music-genres.sh --apply ~/Music/CD
+   ./scripts/music-genres.sh --apply ~/Music
    ```
 
    A second dry run reports every file as already right. The script does not

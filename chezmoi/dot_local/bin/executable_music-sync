@@ -4,7 +4,7 @@
 # dry run and a typed confirmation, into a dated backup folder.
 set -eu
 
-source_dir=${MUSIC_SYNC_SOURCE:-$HOME/Music/CD}
+source_dir=${MUSIC_SYNC_SOURCE:-$HOME/Music}
 remote=${MUSIC_SYNC_REMOTE:-proton:Music/CD}
 backup_root=${MUSIC_SYNC_BACKUP:-proton:Music/.deleted}
 
@@ -13,7 +13,7 @@ usage() {
 Usage: music-sync [--dry-run]
        music-sync --mirror
 
-Copies new and changed files from ~/Music/CD to proton:Music/CD. Nothing on
+Copies new and changed files from ~/Music to proton:Music/CD. Nothing on
 Proton Drive is deleted.
 
   --dry-run  show what would be copied, change nothing

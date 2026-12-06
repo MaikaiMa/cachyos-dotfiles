@@ -1,14 +1,16 @@
 # Music CDs
 
 CDs are ripped and tagged in the terminal: whipper rips, beets tags and files
-the result into `~/Music/CD`, and `music-sync` copies the library to Proton
-Drive at `proton:Music/CD`. See
+the result into `~/Music`, and `music-sync` copies the library to Proton
+Drive at `proton:Music/CD`. `~/Music` holds only this library; the `CD/` and
+`FLAC/` folders exist only on Drive, and rips never go to
+`proton:Music/FLAC`. See
 [ADR-0034](adr/ADR-0034-rip-cds-with-whipper-and-beets-into-a-local-library-synced-to-proton-drive.md)
 for why.
 
 | Piece | Where |
 | --- | --- |
-| Library | `~/Music/CD/Artist/Album (Year)/NN - Title.flac`, with `cover.jpg` |
+| Library | `~/Music/Artist/Album (Year)/NN - Title.flac`, with `cover.jpg` |
 | beets configuration | `chezmoi/dot_config/beets/config.yaml` |
 | Genre whitelist and tree | `~/.config/beets/genres/` (see [Genres](#genres)) |
 | beets database | `~/.config/beets/library.db`, machine-local |
@@ -59,7 +61,7 @@ present, that its offset is set, and that the genre files exist. Then it:
 1. rips the disc with whipper into `~/Music/.rip-staging/<disc id>/`,
    verifying every track against AccurateRip, and ejects it;
 2. runs `beet import --move` on the rip, which looks up the release,
-   renames the files into `~/Music/CD`, and adds cover, lyrics, genres and
+   renames the files into `~/Music`, and adds cover, lyrics, genres and
    ReplayGain;
 3. archives whipper's log and removes the staging folder once beets has
    taken every track.
@@ -163,7 +165,7 @@ music-lrc
 ```
 
 ```fish
-music-lrc ~/Music/CD/Artist
+music-lrc ~/Music/Artist
 ```
 
 `--force` also replaces sidecars that are newer than their track. Two things
@@ -183,7 +185,7 @@ The library is local; Proton Drive holds a copy. Push new and changed files:
 music-sync
 ```
 
-`music-sync` runs `rclone copy --checksum` from `~/Music/CD` to
+`music-sync` runs `rclone copy --checksum` from `~/Music` to
 `proton:Music/CD`. It never deletes on Drive: a folder renamed locally
 leaves its old copy on Drive. It compares SHA-1 checksums because Proton
 Drive keeps no modification times and a tag edit can keep the file size the
@@ -203,7 +205,7 @@ music-sync --mirror
 only after typing `delete`. Deleted files are moved to
 `proton:Music/.deleted/<date>/`, not destroyed; empty that folder in Proton
 Drive once you are sure. Never use `--mirror` before the existing collection
-is in the local library: with an incomplete `~/Music/CD` it would move most
+is in the local library: with an incomplete `~/Music` it would move most
 of the collection on Drive to the backup folder.
 
 The `proton` rclone remote is the one set up for the Proton Drive mount; see
@@ -234,6 +236,6 @@ beet lastgenre --force
 ## The existing collection
 
 The 60 albums already on Proton Drive are not in the beets library yet.
-Bringing them in means copying them to `~/Music/CD` and importing them with
+Bringing them in means copying them to `~/Music` and importing them with
 beets, which adds MusicBrainz IDs and may rename folders. That is a separate
 step; until it is done, use only the plain `music-sync`.
