@@ -59,6 +59,11 @@ remote_name=${remote%%:*}
 rclone listremotes 2>/dev/null | grep -qx "$remote_name:" ||
 	die "the rclone remote '$remote_name' is not configured; see docs/proton-drive.md."
 
+# Only this machine uploads here, so a leftover draft is always an upload of
+# ours that Proton aborted (a 502); without this every retry fails on it.
+RCLONE_PROTONDRIVE_REPLACE_EXISTING_DRAFT=${RCLONE_PROTONDRIVE_REPLACE_EXISTING_DRAFT:-true}
+export RCLONE_PROTONDRIVE_REPLACE_EXISTING_DRAFT
+
 # Proton Drive keeps no modification times, and a tag edit inside FLAC padding
 # keeps the size, so compare SHA-1 checksums.
 set -- --checksum --exclude '.*' --exclude '.*/**' --progress

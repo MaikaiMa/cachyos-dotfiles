@@ -27,6 +27,7 @@ fail() {
 # shellcheck disable=SC2016
 printf '%s\n' '#!/bin/sh' \
 	'printf "rclone %s\n" "$*" >>"$CALLS"' \
+	'[ "$1" = listremotes ] || printf "%s\n" "${RCLONE_PROTONDRIVE_REPLACE_EXISTING_DRAFT-unset}" >>"$CALLS.draft"' \
 	'case $1 in listremotes) printf "%s\n" "${REMOTES-proton:}" ;; esac' \
 	'prev=; for arg; do [ "$prev" != --filter-from ] || cp "$arg" "$SCOPE"; prev=$arg; done' \
 	'case "$*" in *--dry-run*--use-json-log*) printf "%s\n" "{\"skipped\":\"delete\",\"object\":\"Artist/Album (2001)/cover.jpg\"}" ;; esac' >"$fake_bin/rclone"
@@ -34,6 +35,7 @@ chmod +x "$fake_bin/rclone"
 
 run_helper() {
 	: >"$calls"
+	: >"$calls.draft"
 	MUSIC_SYNC_SOURCE=$library MUSIC_SYNC_LOGS=$logs PATH=$fake_bin:$PATH CALLS=$calls SCOPE=$test_dir/scope \
 		sh "$helper" "$@"
 }
@@ -44,6 +46,8 @@ grep -q "^rclone copy --checksum --exclude .\* --exclude .\*/\*\* --progress $li
 ! grep -q '^rclone sync' "$calls" || fail 'A plain music-sync must never run rclone sync.'
 grep -q "^rclone copy --checksum --progress $logs proton:Music/.riplogs$" "$calls" ||
 	fail 'music-sync must copy the rip logs to proton:Music/.riplogs.'
+! grep -qvx true "$calls.draft" ||
+	fail 'music-sync must let rclone replace a draft left by an aborted upload.'
 
 run_helper --dry-run </dev/null >/dev/null
 grep -q '^rclone copy .* --dry-run ' "$calls" || fail '--dry-run must pass --dry-run to rclone copy.'

@@ -289,7 +289,15 @@ changed, so retagged tracks, new genres, lyrics and covers go up with a
 plain `music-sync`. It never deletes on Drive: a file or folder removed or
 renamed locally leaves its old copy on Drive. It compares SHA-1 checksums because Proton
 Drive keeps no modification times and a tag edit can keep the file size the
-same, so it reads the whole library on every run. Preview first with:
+same, so it reads the whole library on every run.
+
+When Proton aborts an upload (`502 Bad Gateway`), it leaves a draft of that
+file behind, and every retry fails with "a draft exist". Only this machine
+uploads to `Music/CD`, so `music-sync` lets rclone replace such drafts: rclone's
+own retry or the next run finishes the file. One `422 ... already exists`
+notice during that run is the draft being replaced.
+
+Preview first with:
 
 ```fish
 music-sync --dry-run
