@@ -35,9 +35,14 @@ managed helper `rip-cd`:
   writes the release ID into the files.
 - **beets** tags and files the result: the `musicbrainz` autotagger,
   `fetchart` and `embedart` for a JPEG cover in the folder and in the files,
-  `lyrics` for synced lyrics from LRCLIB embedded in the files, `lastgenre`
-  for at most three album genres limited by an own whitelist and
-  canonical tree, and `replaygain` with the `metaflac` backend.
+  `lyrics` for synced lyrics from LRCLIB embedded in the files, and
+  `replaygain` with the `metaflac` backend. A second lyrics pass on lrcmux
+  fills in synced lyrics where LRCLIB only had plain text.
+- **Genres** are suggested by the managed helper `music-genre` from the
+  MusicBrainz release-group genres, mapped onto an own whitelist and
+  canonical tree, and set after confirmation. (Amended 2026-12-06: the
+  first version used beets' `lastgenre`, but Last.fm now refuses its API
+  key, and automatic picks broke the family-first genre rules.)
 
 beets only asks when its match is not strong. A disc that MusicBrainz cannot
 identify from its table of contents is matched by barcode instead: `rip-cd
@@ -82,6 +87,18 @@ Removing remote files is a separate, explicit `music-sync --mirror`: it runs
 typed confirmation, and moves deleted files to a dated folder under
 `proton:Music/.deleted` instead of destroying them.
 
+### Rip status and logs
+
+`rip-cd` records whipper's AccurateRip result per track in the FLAC tags
+(`RIP_STATUS`, `RIP_CONFIDENCE`, `RIP_DATE`, `RIP_LOG`) through the
+managed helper `music-riptag`, before beets moves the files; beets keeps
+unknown tags when it rewrites a file. The tags make the status travel with
+the music, so questionable tracks can be found later on any device without
+the logs. The logs themselves are archived in `~/.local/state/rip-cd/logs`
+and `music-sync` copies them, never deletes them, to `proton:Music/.riplogs`,
+a hidden folder like `.deleted` that stays out of `Music/CD` and off the
+player. (Added 2026-12-06.)
+
 ## Consequences
 
 - One command per CD: `rip-cd`, then `music-sync` when convenient.
@@ -93,10 +110,10 @@ typed confirmation, and moves deleted files to a dated folder under
 - The local disk holds the full library (20 GB today), and Proton Drive is
   its copy, not its source. Changes made on Drive directly are not pulled
   back.
-- Every `beet` command fails while the genre whitelist or canonical tree is
-  missing, because lastgenre reads both at start-up; they are deployed with
-  the beets configuration.
-- Last.fm, LRCLIB, the Cover Art Archive and MusicBrainz are queried during
+- `rip-cd` stops while the genre whitelist or canonical tree is missing,
+  because `music-genre` needs both; they are deployed with the beets
+  configuration.
+- LRCLIB, lrcmux, the Cover Art Archive and MusicBrainz are queried during
   import; without a network the import stops at the prompt or leaves fields
   empty.
 - `music-sync` hashes the whole local library on every run, which costs

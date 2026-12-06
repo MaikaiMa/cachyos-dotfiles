@@ -39,12 +39,18 @@ fake() {
 		'[ "${WHIPPER_STATUS:-0}" -eq 0 ] || exit "$WHIPPER_STATUS"' \
 		'mkdir -p "$RIP_CD_STAGING/DiscId1-"' \
 		': >"$RIP_CD_STAGING/DiscId1-/01 - One.flac"' \
-		': >"$RIP_CD_STAGING/DiscId1-/Artist - Album.log"'
+		'printf "%s\n" "Log creation date: 2026-12-06T14:30:00Z" >"$RIP_CD_STAGING/DiscId1-/Artist - Album.log"'
 	fake beet \
 		'printf "beet %s\n" "$*" >>"$CALLS"' \
+		'[ "$1" = ls ] && { [ -z "${BEET_LS-}" ] || printf "%s\n" "$BEET_LS"; exit 0; }' \
 		'[ "${BEET_KEEPS:-no}" = yes ] && exit 0' \
 		'for arg; do last=$arg; done' \
 		'find "$last" -name "*.flac" -delete'
+	fake music-riptag \
+		'printf "music-riptag %s\n" "$*" >>"$CALLS"'
+	fake music-genre \
+		'printf "music-genre %s\n" "$*" >>"$CALLS"'
+	fake metaflac 'exit 0'
 	fake curl \
 		'printf "curl %s\n" "$*" >>"$CALLS"' \
 		'printf "%s\n" "$CURL_BODY"'
@@ -75,7 +81,18 @@ grep -q "^whipper --eject success cd --device $device rip --unknown --output-dir
 	fail 'rip-cd must rip into staging with the disc ID templates and let whipper prompt.'
 grep -q "^beet import --move $staging/DiscId1-$" "$calls" || fail 'rip-cd must move the rip into the library.'
 [ ! -e "$staging" ] || fail 'A fully imported rip must leave no staging folder.'
-[ -f "$home/.local/state/rip-cd/logs/Artist - Album.log" ] || fail 'The whipper log must be archived.'
+[ -f "$home/.local/state/rip-cd/logs/Artist - Album (2026-12-06).log" ] ||
+	fail 'The whipper log must be archived under its rip date.'
+grep -q "^music-riptag $staging/DiscId1-/Artist - Album.log $staging/DiscId1- Artist - Album (2026-12-06).log$" "$calls" ||
+	fail 'rip-cd must tag the staged tracks with the rip status.'
+[ "$(grep -n '^music-riptag' "$calls" | cut -d: -f1)" -lt "$(grep -n '^beet import' "$calls" | cut -d: -f1)" ] ||
+	fail 'rip-cd must tag the rip status before beets moves the files.'
+
+reset_home
+BEET_LS='Artist - Album' run_helper --device "$device" </dev/null >/dev/null 2>&1
+grep -q '^music-genre added:[0-9T:-]*\.\.$' "$calls" || fail 'rip-cd must set the genres of the imported album.'
+grep -q "^beet -c $home/.config/beets/synced-lyrics.yaml lyrics added:[0-9T:-]*\\.\\. ^lyrics::^\\\\\[$" "$calls" ||
+	fail 'rip-cd must retry tracks without synced lyrics on lrcmux.'
 
 reset_home
 BEET_KEEPS=yes run_helper --device "$device" </dev/null >/dev/null 2>&1 &&
@@ -146,6 +163,13 @@ HOME=$home XDG_CONFIG_HOME=$home/.config XDG_STATE_HOME=$home/.local/state \
 	RIP_CD_STAGING=$staging PATH=$fake_bin CALLS=$calls \
 	/bin/sh "$helper" --device "$device" </dev/null 2>"$test_dir/err" >/dev/null && fail 'A missing whipper must fail.'
 grep -q 'whipper is not installed' "$test_dir/err" || fail 'A missing whipper must say so.'
+
+run_helper --report >/dev/null 2>&1 && fail '--report without a query must fail.'
+reset_home
+mkdir -p "$home/Album"
+BEET_LS="Artist - Album (2001)	$home/Album	NL	Label	CAT1	123	Rock; Indie Rock" run_helper --report 'albumartist:Artist' >"$test_dir/out"
+grep -q '^  Release  NL · Label · CAT1 · barcode 123$' "$test_dir/out" || fail '--report must show the release.'
+grep -q '^  Genres   Rock; Indie Rock$' "$test_dir/out" || fail '--report must show the genres.'
 
 run_helper --bogus >/dev/null 2>&1 && fail 'An unknown option must fail.'
 

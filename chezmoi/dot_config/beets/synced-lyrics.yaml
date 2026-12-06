@@ -1,0 +1,8 @@
+# Overlay for a second lyrics pass: rip-cd runs
+#   beet -c ~/.config/beets/synced-lyrics.yaml lyrics QUERY '^lyrics::^\['
+# on tracks that only got plain (or no) lyrics from LRCLIB. lrcmux gathers
+# synced lyrics from several services. beets never replaces synced lyrics
+# with plain ones.
+lyrics:
+  sources: [lrcmux]
+  force: yes

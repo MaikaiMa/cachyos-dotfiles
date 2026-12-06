@@ -7,18 +7,21 @@ set -eu
 source_dir=${MUSIC_SYNC_SOURCE:-$HOME/Music}
 remote=${MUSIC_SYNC_REMOTE:-proton:Music/CD}
 backup_root=${MUSIC_SYNC_BACKUP:-proton:Music/.deleted}
+log_dir=${MUSIC_SYNC_LOGS:-${XDG_STATE_HOME:-$HOME/.local/state}/rip-cd/logs}
+log_remote=${MUSIC_SYNC_LOG_REMOTE:-proton:Music/.riplogs}
 
 usage() {
 	cat <<'EOF'
 Usage: music-sync [--dry-run]
        music-sync --mirror
 
-Copies new and changed files from ~/Music to proton:Music/CD. Nothing on
-Proton Drive is deleted.
+Copies new and changed files from ~/Music to proton:Music/CD, and the
+whipper rip logs to proton:Music/.riplogs. Nothing on Proton Drive is deleted.
 
   --dry-run  show what would be copied, change nothing
   --mirror   also delete files on Drive that are gone locally, after a dry
              run and confirmation; deleted files move to proton:Music/.deleted
+             (rip logs are only ever copied)
 EOF
 }
 
@@ -58,12 +61,20 @@ rclone listremotes 2>/dev/null | grep -qx "$remote_name:" ||
 # keeps the size, so compare SHA-1 checksums.
 set -- --checksum --exclude '.*' --exclude '.*/**' --progress
 
+# Rip logs are an archive: copied, never mirrored or deleted.
+copy_logs() {
+	[ -d "$log_dir" ] || return 0
+	rclone copy --checksum "$@" "$log_dir" "$log_remote"
+}
+
 case $mode in
 copy)
 	rclone copy "$@" "$source_dir" "$remote"
+	copy_logs --progress
 	;;
 dry-run)
 	rclone copy "$@" --dry-run "$source_dir" "$remote"
+	copy_logs --dry-run
 	;;
 mirror)
 	[ -t 0 ] || die "--mirror asks for confirmation and needs a terminal."
@@ -78,6 +89,7 @@ $plan"
 	if [ "$deletions" -eq 0 ]; then
 		printf '%s\n' 'Nothing to delete on Proton Drive; copying.'
 		rclone copy "$@" "$source_dir" "$remote"
+		copy_logs --progress
 		exit 0
 	fi
 	backup=$backup_root/$(date +%Y-%m-%d-%H%M%S)
@@ -86,5 +98,6 @@ $plan"
 	IFS= read -r answer || answer=
 	[ "$answer" = delete ] || die "cancelled; nothing changed."
 	rclone sync "$@" --backup-dir "$backup" "$source_dir" "$remote"
+	copy_logs --progress
 	;;
 esac

@@ -51,9 +51,12 @@ require_files \
 	chezmoi/dot_config/systemd/user/proton-drive-login.service \
 	chezmoi/dot_local/bin/executable_proton-drive-login \
 	chezmoi/dot_config/beets/config.yaml \
+	chezmoi/dot_config/beets/synced-lyrics.yaml \
 	chezmoi/dot_local/bin/executable_rip-cd \
 	chezmoi/dot_local/bin/executable_music-sync \
 	chezmoi/dot_local/bin/executable_music-lrc \
+	chezmoi/dot_local/bin/executable_music-riptag \
+	chezmoi/dot_local/bin/executable_music-genre \
 	chezmoi/dot_config/beets/genres/whitelist.txt \
 	chezmoi/dot_config/beets/genres/canonical.yaml \
 	chezmoi/dot_config/systemd/user/niri.service.wants/symlink_dms.service \
@@ -328,6 +331,8 @@ require_files \
 	tests/rip-cd.sh \
 	tests/music-sync.sh \
 	tests/music-lrc.sh \
+	tests/music-riptag.sh \
+	tests/music-genre.sh \
 	tests/music-genres.sh \
 	tests/setup-greetd.sh \
 	tests/setup-z13-window.sh \
@@ -478,6 +483,8 @@ shellcheck chezmoi/dot_local/bin/executable_focus-or-spawn \
 	chezmoi/dot_local/bin/executable_rip-cd \
 	chezmoi/dot_local/bin/executable_music-sync \
 	chezmoi/dot_local/bin/executable_music-lrc \
+	chezmoi/dot_local/bin/executable_music-riptag \
+	chezmoi/dot_local/bin/executable_music-genre \
 	chezmoi/dot_local/bin/executable_sync-z13-window-color \
 	chezmoi/dot_local/bin/executable_wallpaper-favorites \
 	chezmoi/dot_local/bin/executable_xwayland-scaled \
@@ -499,6 +506,8 @@ shfmt -d scripts/*.sh tests/*.sh \
 	chezmoi/dot_local/bin/executable_rip-cd \
 	chezmoi/dot_local/bin/executable_music-sync \
 	chezmoi/dot_local/bin/executable_music-lrc \
+	chezmoi/dot_local/bin/executable_music-riptag \
+	chezmoi/dot_local/bin/executable_music-genre \
 	chezmoi/dot_local/bin/executable_sync-z13-window-color \
 	chezmoi/dot_local/bin/executable_wallpaper-favorites \
 	chezmoi/dot_local/bin/executable_xwayland-scaled \
@@ -532,6 +541,8 @@ tests/proton-drive-login.sh
 tests/rip-cd.sh
 tests/music-sync.sh
 tests/music-lrc.sh
+tests/music-riptag.sh
+tests/music-genre.sh
 tests/music-genres.sh
 tests/setup-greetd.sh
 tests/setup-z13-window.sh

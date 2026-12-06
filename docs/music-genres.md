@@ -36,7 +36,7 @@ existing library has been changed yet.
 Seven families and 25 subgenres. The source of truth is
 [`whitelist.txt`](../chezmoi/dot_config/beets/genres/whitelist.txt);
 [`canonical.yaml`](../chezmoi/dot_config/beets/genres/canonical.yaml) maps
-about 120 other names (Last.fm tags, the old spellings) onto it.
+about 120 other names (MusicBrainz genres, the old spellings) onto it.
 
 | Family | Subgenre | Meaning |
 | --- | --- | --- |
@@ -298,8 +298,9 @@ It gains MusicBrainz IDs, label, catalogue number, barcode and ISRCs where
 MusicBrainz has them, and lets beets handle covers, lyrics and later rips the
 same way for the whole library. It costs an interactive match per album, and
 the import also rewrites titles and artist names to MusicBrainz spelling, so
-every album needs a look. lastgenre on its own cannot produce the curated
-genres: it picks by Last.fm popularity and does not put the family first.
+every album needs a look. Automatic genres cannot produce the curated ones:
+MusicBrainz votes do not follow the family-first rules, so `music-genre`
+only suggests and you confirm.
 
 **(b) Map genres only.** Run `scripts/music-genres.sh` on the files and leave
 everything else alone. It is fast, reviewed in advance and touches nothing
@@ -311,7 +312,9 @@ rips stay two different worlds.
 
 Map the genres on a local copy first, then import into beets with the curated
 genres already in the files. beets reads the separate GENRE fields into its
-`genres` list and, with lastgenre left at `force: no`, keeps them.
+`genres` list and keeps them: no beets plugin sets genres on import (the
+`lastgenre` plugin is off because Last.fm refuses its key, and the
+MusicBrainz plugin's own `genres` option stays off).
 
 1. **Device test with the first ripped CD.** Rip one CD with `rip-cd`
    (`docs/music.md`). It comes out the way the whole library will be: genres
@@ -363,11 +366,10 @@ genres already in the files. beets reads the separate GENRE fields into its
    existing sidecars needs a small one-off script (a follow-up). The sidecars
    stay.
 6. **Import into beets** as described in `docs/music.md`, with MusicBrainz
-   matching, and check each album's proposed changes. The beets config keeps
-   the curated genres because lastgenre runs with `force: no`. Do not run
-   `beet lastgenre --force` over the whole library afterwards: it replaces
-   the curated genres of these albums with Last.fm picks. Limit it to new
-   albums with a query, and preview with `--pretend`. The import is also
+   matching, and check each album's proposed changes. The import keeps the
+   curated genres, because nothing in the beets config sets genres; do not
+   run `music-genre` over these albums unless you want to revisit one. The
+   import is also
    where the track count questions are answered; re-rip Yellowcard's track
    06 with `rip-cd`.
 7. **Covers.** With MusicBrainz IDs in place, fetch art from the Cover Art

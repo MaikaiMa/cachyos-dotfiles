@@ -60,6 +60,14 @@ grep -q 'kept .*02 - Plain.txt' "$test_dir/err" || fail 'A kept sidecar must be 
 run_helper --force "$test_dir" >/dev/null
 [ "$(sed -n 1p "$album/02 - Plain.txt")" = 'Only words' ] || fail '--force must replace a newer sidecar.'
 
+upgraded="$album/04 - Upgraded.flac"
+printf '%s\n' 'old plain words' >"$album/04 - Upgraded.txt"
+printf '%s\n' 'LYRICS=[00:03.00] Now synced' >"$upgraded"
+run_helper --track "$upgraded" >"$test_dir/out"
+[ -f "$album/04 - Upgraded.lrc" ] && [ ! -e "$album/04 - Upgraded.txt" ] ||
+	fail 'Synced lyrics must replace a plain .txt sidecar.'
+grep -q 'removed .*04 - Upgraded.txt' "$test_dir/out" || fail 'A removed .txt sidecar must be reported.'
+
 printf '%s\n' 'outdated' >"$album/02 - Plain.txt"
 touch -d '-1 hour' "$album/02 - Plain.txt"
 run_helper --track "$plain" >/dev/null

@@ -1,0 +1,240 @@
+#!/bin/sh
+# Suggest album genres from MusicBrainz, mapped onto the genre vocabulary, and
+# set them after confirmation (ADR-0034, docs/music-genres.md).
+set -eu
+
+config_home=${XDG_CONFIG_HOME:-$HOME/.config}
+genre_dir=${MUSIC_GENRE_DIR:-$config_home/beets/genres}
+whitelist=$genre_dir/whitelist.txt
+tree=$genre_dir/canonical.yaml
+musicbrainz=${MUSIC_GENRE_MUSICBRAINZ:-https://musicbrainz.org}
+tab=$(printf '\t')
+
+usage() {
+	cat <<'EOF'
+Usage: music-genre [--auto] QUERY...
+
+For each album matching the beets album QUERY, looks up the release group's
+genres on MusicBrainz, maps them onto the vocabulary in
+~/.config/beets/genres/ (a family first, at most three), and asks:
+
+  Genres [Rock; Indie Rock; Alternative Rock]:
+
+Enter accepts the suggestion; or type genres from the vocabulary separated by
+";" (family first), "?" to list the vocabulary, "-" to leave the album as it
+is. --auto accepts every suggestion without asking, as does a run without a
+terminal.
+
+Example: music-genre 'albumartist:Blood Red Shoes'
+EOF
+}
+
+die() {
+	printf 'music-genre: %s\n' "$1" >&2
+	exit 1
+}
+
+# Prints "lowercase name<TAB>Display Name<TAB>family|sub" per vocabulary entry.
+vocabulary() {
+	awk '
+	/^# / { section = substr($0, 3); next }
+	/^#/ || /^[[:space:]]*$/ { next }
+	{ print tolower($0) "\t" $0 "\t" (section == "Families" ? "family" : "sub") }
+	' "$whitelist"
+}
+
+# Prints "tree name<TAB>vocabulary name<TAB>family" for every name in the tree:
+# the nearest ancestor (or itself) in the vocabulary, and its top-level family.
+tree_map() {
+	vocabulary | awk -F '\t' '
+	FNR == NR { known[$1] = 1; next }
+	/^[[:space:]]*#/ || !/- / { next }
+	{
+		match($0, /^ */)
+		level = RLENGTH / 4
+		name = $0
+		sub(/^ *- */, "", name)
+		sub(/:[[:space:]]*$/, "", name)
+		path[level] = name
+		target = ""
+		for (i = level; i >= 0; i--) if (path[i] in known) { target = path[i]; break }
+		if (target != "") print name "\t" target "\t" path[0]
+	}
+	' - "$tree"
+}
+
+# Reads "count<TAB>genre" from MusicBrainz; prints the suggestion as
+# "Family; Sub; Sub" (empty when nothing maps).
+suggest() {
+	awk -F '\t' -v map="$1" -v vocab="$2" '
+	BEGIN {
+		while ((getline line < map) > 0) {
+			split(line, f, "\t")
+			target[f[1]] = f[2]
+			family_of[f[1]] = f[3]
+		}
+		while ((getline line < vocab) > 0) {
+			split(line, f, "\t")
+			display[f[1]] = f[2]
+			kind[f[1]] = f[3]
+		}
+	}
+	{
+		name = tolower($2)
+		if (!(name in target)) next
+		weight = $1 + 1
+		family = family_of[name]
+		family_weight[family] += weight
+		if (!(family in family_seen)) family_order[++families] = family
+		family_seen[family] = 1
+		genre = target[name]
+		if (kind[genre] == "family") next
+		sub_weight[genre] += weight
+		sub_family[genre] = family
+		if (!(genre in sub_seen)) sub_order[++subs] = genre
+		sub_seen[genre] = 1
+	}
+	END {
+		if (!families) exit
+		best = family_order[1]
+		for (i = 2; i <= families; i++)
+			if (family_weight[family_order[i]] > family_weight[best]) best = family_order[i]
+		out = display[best]
+		for (pick = 1; pick <= 2; pick++) {
+			chosen = ""
+			for (i = 1; i <= subs; i++) {
+				g = sub_order[i]
+				if (g in used) continue
+				if (chosen == "" || sub_weight[g] > sub_weight[chosen] ||
+					(sub_weight[g] == sub_weight[chosen] && sub_family[g] == best && sub_family[chosen] != best))
+					chosen = g
+			}
+			if (chosen == "") break
+			used[chosen] = 1
+			out = out "; " display[chosen]
+		}
+		print out
+	}
+	'
+}
+
+# Checks typed genres; prints them in vocabulary spelling or an error on stderr.
+normalise() {
+	printf '%s\n' "$1" | tr ',' ';' | awk -v vocab="$2" '
+	BEGIN {
+		while ((getline line < vocab) > 0) {
+			split(line, f, "\t")
+			display[f[1]] = f[2]
+			kind[f[1]] = f[3]
+		}
+		RS = ";"
+	}
+	{
+		g = $0
+		gsub(/[][]/, "", g)
+		gsub(/^[[:space:]]+|[[:space:]]+$/, "", g)
+		if (g == "") next
+		key = tolower(g)
+		if (!(key in display)) { print "\"" g "\" is not in the vocabulary (type ? to list it)." > "/dev/stderr"; bad = 1; next }
+		if (++n == 1 && kind[key] != "family") { print "Start with a family: Rock, Metal, Punk, Pop, Electronic, Hip Hop or Folk." > "/dev/stderr"; bad = 1 }
+		out = (n == 1 ? display[key] : out "; " display[key])
+	}
+	END {
+		if (n > 3) { print "At most three genres." > "/dev/stderr"; bad = 1 }
+		if (n == 0) { print "Type at least a family." > "/dev/stderr"; bad = 1 }
+		if (bad) exit 1
+		print out
+	}
+	'
+}
+
+# MusicBrainz allows one request per second and answers 503 when busy, so
+# wait between albums and retry a failed lookup twice.
+release_group_genres() {
+	[ -n "$1" ] || return 0
+	for delay in 1 3 6; do
+		sleep "$delay"
+		if body=$(curl --fail --silent --max-time 30 \
+			--user-agent 'music-genre/1.0 (personal CD archive; beets)' \
+			"$musicbrainz/ws/2/release-group/$1?inc=genres&fmt=json"); then
+			printf '%s\n' "$body" | jq -r '.genres[]? | "\(.count)\t\(.name)"'
+			return 0
+		fi
+	done
+	printf '  MusicBrainz did not answer; the current genres are the default.\n' >&2
+}
+
+auto=false
+[ "${1-}" != --auto ] || {
+	auto=true
+	shift
+}
+case ${1-} in
+-h | --help)
+	usage
+	exit 0
+	;;
+'' | -*)
+	usage >&2
+	exit 2
+	;;
+esac
+[ -t 0 ] || auto=true
+
+for tool in beet curl jq; do
+	command -v "$tool" >/dev/null 2>&1 || die "$tool is not installed (packages/pacman.txt)."
+done
+[ -f "$whitelist" ] && [ -f "$tree" ] ||
+	die "the genre files in $genre_dir are missing; deploy the dotfiles with chezmoi first."
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+trap 'printf "\n"; exit 130' HUP INT TERM
+vocabulary >"$work/vocabulary"
+tree_map >"$work/map"
+
+beet ls -a -f "\$id$tab\$mb_releasegroupid$tab\$albumartist - \$album$tab\$genres" "$@" >"$work/albums"
+[ -s "$work/albums" ] || die "no album matches: $*"
+
+while IFS="$tab" read -r id group title current <&3; do
+	release_group_genres "$group" >"$work/genres"
+	suggestion=$(suggest "$work/map" "$work/vocabulary" <"$work/genres")
+	[ -n "$suggestion" ] || suggestion=$current
+	printf '\n%s\n' "$title"
+	[ -z "$current" ] || printf '  Now:         %s\n' "$current"
+	if [ -s "$work/genres" ]; then
+		printf '  MusicBrainz: %s\n' "$(cut -f 2 "$work/genres" | paste -sd ',' | sed 's/,/, /g')"
+	else
+		printf '  MusicBrainz: no genres\n'
+	fi
+	if [ "$auto" = true ]; then
+		chosen=$suggestion
+		[ -n "$chosen" ] || {
+			printf '  No suggestion; left as it is. Set it later with: music-genre id:%s\n' "$id"
+			continue
+		}
+	else
+		while :; do
+			printf '  Genres [%s]: ' "$suggestion"
+			IFS= read -r answer || answer=-
+			case $answer in
+			-)
+				chosen=
+				break
+				;;
+			'?')
+				awk -F '\t' '{ printf "    %s%s\n", $2, ($3 == "family" ? " (family)" : "") }' "$work/vocabulary"
+				continue
+				;;
+			'') answer=$suggestion ;;
+			esac
+			chosen=$(normalise "$answer" "$work/vocabulary") && break
+		done
+		[ -n "$chosen" ] || {
+			printf '  Left as it is.\n'
+			continue
+		}
+	fi
+	beet modify -y -a "id:$id" "genres=$chosen" >/dev/null
+	printf '  Set:         %s\n' "$chosen"
+done 3<"$work/albums"

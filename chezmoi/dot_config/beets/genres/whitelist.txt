@@ -1,4 +1,4 @@
-# Genre vocabulary for the lastgenre plugin; docs/music-genres.md explains it.
+# Genre vocabulary for music-genre; docs/music-genres.md explains it.
 # beets lowercases every line and writes the result in title case, so the
 # spelling here matches what beets writes. scripts/music-genres.sh reads the
 # section headings: names under "# Families" are families, the rest subgenres.

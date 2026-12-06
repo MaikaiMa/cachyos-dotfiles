@@ -1,9 +1,9 @@
-# Canonicalization tree for the lastgenre plugin; docs/music-genres.md explains
-# it. Every name must be lowercase and appear once: beets looks a genre up by
-# exact lowercase match, after its built-in aliases have run (so "punk" arrives
-# here as "punk rock", "drum n bass" as "drum and bass", "hip-hop" as
-# "hip hop"). Leaves that are not in whitelist.txt collapse to their nearest
-# whitelisted ancestor.
+# Canonicalization tree for music-genre; docs/music-genres.md explains
+# it. Every name must be lowercase and appear once: music-genre looks a
+# MusicBrainz genre up by exact lowercase match, and MusicBrainz already spells
+# them "drum and bass", "hip hop", "post-punk". Leaves that are not in
+# whitelist.txt collapse to their nearest whitelisted ancestor; the top level
+# is the family.
 - rock:
     - alternative rock:
         - alternative

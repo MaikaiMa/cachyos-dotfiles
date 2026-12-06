@@ -15,13 +15,14 @@ for why.
 | Genre whitelist and tree | `~/.config/beets/genres/` (see [Genres](#genres)) |
 | beets database | `~/.config/beets/library.db`, machine-local |
 | Rip staging | `~/Music/.rip-staging`, empty between CDs |
-| whipper rip logs | `~/.local/state/rip-cd/logs/` |
+| whipper rip logs | `~/.local/state/rip-cd/logs/`, copied to `proton:Music/.riplogs` |
 | beets import log | `~/Music/.beets-import.log` |
 
 Each imported album gets MusicBrainz tags, a JPEG cover in the folder and in
-the files, synced lyrics from LRCLIB embedded in the files and written next
-to each track as a sidecar (see [Lyrics sidecars](#lyrics-sidecars)), up to
-three genres from Last.fm, and ReplayGain tags.
+the files, synced lyrics embedded in the files and written next to each
+track as a sidecar (see [Lyrics sidecars](#lyrics-sidecars)), up to three
+genres you confirm (see [Genres](#genres)), its rip status (see
+[Rip status](#rip-status)), and ReplayGain tags.
 
 ## One-time drive setup
 
@@ -60,11 +61,26 @@ present, that its offset is set, and that the genre files exist. Then it:
 
 1. rips the disc with whipper into `~/Music/.rip-staging/<disc id>/`,
    verifying every track against AccurateRip, and ejects it;
-2. runs `beet import --move` on the rip, which looks up the release,
-   renames the files into `~/Music`, and adds cover, lyrics, genres and
+2. writes each track's AccurateRip result into its tags with `music-riptag`
+   and lists any track that is not verified (see [Rip status](#rip-status));
+3. runs `beet import --move` on the rip, which looks up the release,
+   renames the files into `~/Music`, and adds cover, lyrics from LRCLIB and
    ReplayGain;
-3. archives whipper's log and removes the staging folder once beets has
-   taken every track.
+4. archives whipper's log as `Artist - Album (YYYY-MM-DD).log` and removes
+   the staging folder once beets has taken every track;
+5. suggests genres with `music-genre` and sets them once you press Enter
+   (see [Genres](#genres));
+6. asks lrcmux for synced lyrics for every track that got only plain or no
+   lyrics from LRCLIB: beets stops at the first source with any lyrics, so a
+   plain LRCLIB entry would otherwise hide a synced one elsewhere;
+7. prints a short report per album: folder, release (country, label,
+   catalogue number, barcode), rip status, genres, lyrics and cover.
+
+Show that report again later for any album with a beets query:
+
+```fish
+rip-cd --report 'albumartist:Blood Red Shoes'
+```
 
 When several MusicBrainz releases share the disc's table of contents,
 whipper lists them with barcode and catalogue number and asks which one to
@@ -177,9 +193,41 @@ For the existing collection, whose `.lrc` files were made separately, embed
 those lyrics before beets writes the files, or the sidecars are rewritten
 from whatever lyrics beets fetches.
 
+## Rip status
+
+Every ripped track carries the result of its rip in its own tags, so the
+status travels with the file to Proton Drive and any player or computer:
+
+| Tag | Value |
+| --- | --- |
+| `RIP_STATUS` | `accurate`, `not verified`, `not in accuraterip`, `copy error` or `skipped` |
+| `RIP_CONFIDENCE` | for `accurate`: how many AccurateRip submissions match |
+| `RIP_DATE` | the day it was ripped |
+| `RIP_LOG` | the whipper log in `proton:Music/.riplogs` |
+
+`not verified` and `copy error` are worth a closer look: clean the disc and
+rip it again. `not in accuraterip` only means nobody submitted this pressing;
+the rip itself read the same twice. List every track that is not accurate,
+and every album ripped before these tags existed:
+
+```fish
+music-riptag --report
+```
+
+beets keeps these tags when it rewrites a file, but does not know them, so
+`beet ls` cannot search them; `music-riptag --report` and `metaflac
+--show-tag=RIP_STATUS` can. To tag an album again from its log:
+
+```fish
+music-riptag ~/.local/state/rip-cd/logs/'Artist - Album (2026-12-06).log' ~/Music/Artist/'Album (2008)'
+```
+
+It matches tracks by their track number.
+
 ## Syncing to Proton Drive
 
-The library is local; Proton Drive holds a copy. Push new and changed files:
+The library is local; Proton Drive holds a copy. Push new and changed files,
+and the rip logs to `proton:Music/.riplogs`:
 
 ```fish
 music-sync
@@ -213,25 +261,34 @@ The `proton` rclone remote is the one set up for the Proton Drive mount; see
 
 ## Genres
 
-lastgenre picks at most three genres per album from the Last.fm tags of the
-album, keeps only genres from the whitelist, and maps specific genres to the
-broader ones in the canonical tree. Both files come from the genre work and
-live in `chezmoi/dot_config/beets/genres/`:
+Last.fm, which beets' `lastgenre` plugin relies on, now refuses its API key
+("Pro Required"), so genres come from MusicBrainz and you confirm them.
+`music-genre` reads the release group's genres on MusicBrainz, maps each one
+onto the vocabulary through the canonical tree, and suggests a family (the
+one with the most votes) followed by at most two subgenres:
 
-- `whitelist.txt`: the allowed genre names, one per line;
-- `canonical.yaml`: the tree from specific to broad genres.
-
-Change the vocabulary there, not in `config.yaml`. beets reads both files at
-start-up, so every `beet` command fails while one is missing. After a
-change, re-apply genres to the library with a preview first:
-
-```fish
-beet lastgenre --pretend
+```text
+Blood Red Shoes - Fire Like This
+  MusicBrainz: alternative rock, garage rock, grunge, indie rock, post-punk, punk, punk rock, rock
+  Genres [Rock; Alternative Rock; Indie Rock]:
 ```
 
+Press Enter to accept, or type genres from the vocabulary separated by `;`,
+family first. `?` lists the vocabulary and `-` leaves the album alone.
+`rip-cd` runs it for every imported album; without a terminal it takes the
+suggestion. Run it yourself for any album with a beets query:
+
 ```fish
-beet lastgenre --force
+music-genre 'albumartist:Blood Red Shoes'
 ```
+
+The vocabulary lives in `chezmoi/dot_config/beets/genres/` (rules in
+[music-genres.md](music-genres.md)):
+
+- `whitelist.txt`: the allowed genre names, families first;
+- `canonical.yaml`: the tree that maps MusicBrainz genres onto them.
+
+beets writes the genres as separate `GENRE` fields, in the order given.
 
 ## The existing collection
 

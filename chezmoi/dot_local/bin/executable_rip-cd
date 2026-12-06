@@ -15,6 +15,7 @@ usage() {
 Usage: rip-cd [--barcode CODE | --release MBID] [--device DEV] [--no-import]
        rip-cd --resume [--barcode CODE | --release MBID] [--multi-disc]
        rip-cd --discard
+       rip-cd --report QUERY
 
 Rips the CD in the drive to ~/Music/.rip-staging, imports it into ~/Music
 with beets, and removes the staging copy once beets has taken every track.
@@ -26,6 +27,7 @@ with beets, and removes the staging copy once beets has taken every track.
   --resume        import finished rips still waiting in staging
   --multi-disc    with --resume: import all staged discs as one album
   --discard       delete everything in staging
+  --report QUERY  show the summary for the albums matching a beets query
 EOF
 }
 
@@ -110,9 +112,14 @@ release_for_barcode() {
 
 check_beets() {
 	require_command beet beets
+	require_command metaflac flac
+	for helper in music-riptag music-genre; do
+		command -v "$helper" >/dev/null 2>&1 ||
+			die "$helper is missing; deploy the dotfiles with chezmoi first."
+	done
 	for file in whitelist.txt canonical.yaml; do
 		[ -f "$genre_dir/$file" ] ||
-			die "$genre_dir/$file is missing; beets' lastgenre needs it. Deploy the dotfiles with chezmoi first."
+			die "$genre_dir/$file is missing; music-genre needs it. Deploy the dotfiles with chezmoi first."
 	done
 }
 
@@ -133,9 +140,29 @@ check_whipper() {
 		die "the drive's read offset is not set; run 'whipper offset find' once (docs/music.md)."
 }
 
+# "Artist - Album.log" becomes "Artist - Album (2026-12-06).log", so a re-rip
+# keeps the earlier log.
+archived_log_name() {
+	rip_date=$(sed -n 's/^Log creation date: *\([0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\).*/\1/p' "$1" | head -n 1)
+	[ -n "$rip_date" ] || rip_date=$(date +%Y-%m-%d)
+	name=${1##*/}
+	printf '%s (%s).log\n' "${name%.log}" "$rip_date"
+}
+
+# Writes the AccurateRip result into the staged tracks before beets moves them.
+# find, not a glob: import_rips runs with globbing off.
+tag_rip() {
+	find "$1" -maxdepth 1 -name '*.log' | while IFS= read -r log; do
+		music-riptag "$log" "$1" "$(archived_log_name "$log")" ||
+			printf 'rip-cd: could not record the rip status of %s.\n' "$1" >&2
+	done
+}
+
 archive_logs() {
 	mkdir -p "$log_archive"
-	find "$1" -maxdepth 1 -name '*.log' -exec mv -f {} "$log_archive/" \;
+	find "$1" -maxdepth 1 -name '*.log' | while IFS= read -r log; do
+		mv -f -- "$log" "$log_archive/$(archived_log_name "$log")"
+	done
 }
 
 import_rips() {
@@ -149,6 +176,10 @@ import_rips() {
 	IFS='
 '
 	set -f
+	for dir in $rips; do
+		tag_rip "$dir"
+	done
+	started=$(date +%Y-%m-%dT%H:%M:%S)
 	if [ "$multi_disc" = true ]; then
 		beet import --move --flat "$@" "$staging" || true
 	else
@@ -168,12 +199,60 @@ import_rips() {
 	done
 	set +f
 	IFS=$old_ifs
+	after_import "added:$started.."
 	if [ "$left" = true ]; then
 		printf '%s\n' 'Retry with: rip-cd --resume --barcode CODE (or --release MBID); see docs/music.md.' >&2
 		return 1
 	fi
 	rmdir "$staging" 2>/dev/null || true
-	printf '%s\n' 'Imported into ~/Music. Push it to Proton Drive with: music-sync'
+	printf '\n%s\n' 'Push it to Proton Drive with: music-sync'
+}
+
+# LRCLIB answers first and beets stops there, also with plain lyrics; ask
+# lrcmux for synced lyrics for the tracks that have none.
+retry_synced_lyrics() {
+	plain=$(beet ls "$1" '^lyrics::^\[' | grep -c . || true)
+	[ "$plain" -gt 0 ] || return 0
+	printf '\nLooking for synced lyrics on lrcmux for %s track(s)...\n' "$plain"
+	beet -c "$config_home/beets/synced-lyrics.yaml" lyrics "$1" '^lyrics::^\[' >/dev/null ||
+		printf '%s\n' 'rip-cd: the lrcmux lookup failed; the plain lyrics stay.' >&2
+}
+
+count_matching() {
+	find "$1" -maxdepth 1 -name "$2" | grep -c . || true
+}
+
+# One block per imported album: where it went and what it got.
+report() {
+	tab=$(printf '\t')
+	beet ls -a -f "\$albumartist - \$album (\$year)$tab\$path$tab\$country$tab\$label$tab\$catalognum$tab\$barcode$tab\$genres" "$1" |
+		while IFS="$tab" read -r title path country label catalog barcode genres; do
+			tracks=$(count_matching "$path" '*.flac')
+			synced=$(count_matching "$path" '*.lrc')
+			plain=$(count_matching "$path" '*.txt')
+			statuses=$(find "$path" -maxdepth 1 -name '*.flac' -exec metaflac --show-tag=RIP_STATUS {} \; |
+				sed 's/^[^=]*=//' | sort | uniq -c | awk '{ n = $1; $1 = ""; sub(/^ /, ""); printf "%s%d %s", (NR > 1 ? ", " : ""), n, $0 }')
+			confidence=$(find "$path" -maxdepth 1 -name '*.flac' -exec metaflac --show-tag=RIP_CONFIDENCE {} \; |
+				sed 's/^[^=]*=//' | sort -n | awk 'NR == 1 { low = $1 } { high = $1 } END { if (NR) print (low == high ? low : low "-" high) }')
+			release=$(printf '%s\n' "$country" "$label" "$catalog" | grep . | paste -sd '|' | sed 's/|/ · /g')
+			[ -z "$barcode" ] || release="$release · barcode $barcode"
+			printf '\n%s\n' "$title"
+			printf '  Folder   %s\n' "$(printf '%s' "$path" | sed "s|^$HOME|~|")"
+			printf '  Release  %s\n' "${release:-unknown}"
+			printf '  Rip      %s%s\n' "${statuses:-no status}" \
+				"$([ -z "$confidence" ] || printf ' · AccurateRip confidence %s' "$confidence")"
+			printf '  Genres   %s\n' "${genres:-none}"
+			printf '  Lyrics   %s synced, %s plain, %s none\n' "$synced" "$plain" "$((tracks - synced - plain))"
+			printf '  Cover    %s\n' "$([ -f "$path/cover.jpg" ] && printf cover.jpg || printf missing)"
+		done
+}
+
+after_import() {
+	[ -n "$(beet ls -a "$1")" ] || return 0
+	music-genre "$1" ||
+		printf 'rip-cd: setting the genres failed; run: music-genre %s\n' "'$1'" >&2
+	retry_synced_lyrics "$1"
+	report "$1"
 }
 
 mode=rip
@@ -201,6 +280,12 @@ while [ $# -gt 0 ]; do
 	--no-import) mode=rip-only && shift ;;
 	--resume) mode=resume && shift ;;
 	--discard) mode=discard && shift ;;
+	--report)
+		[ $# -ge 2 ] || die "--report needs a beets query, e.g. 'albumartist:Blood Red Shoes'."
+		mode=report
+		report_query=$2
+		shift 2
+		;;
 	--multi-disc) multi_disc=true && shift ;;
 	-h | --help)
 		usage
@@ -222,6 +307,13 @@ esac
 [ -z "$release" ] || valid_release "$release" || die "not a MusicBrainz release ID: $release"
 
 case $mode in
+report)
+	require_command beet beets
+	require_command metaflac flac
+	[ -n "$(beet ls -a "$report_query")" ] || die "no album matches: $report_query"
+	report "$report_query"
+	exit 0
+	;;
 discard)
 	rm -rf -- "$staging"
 	printf 'Removed %s.\n' "$staging"

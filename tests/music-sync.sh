@@ -15,7 +15,8 @@ trap 'rm -rf "$test_dir"' EXIT HUP INT TERM
 fake_bin=$test_dir/bin
 calls=$test_dir/calls
 library=$test_dir/CD
-mkdir -p "$fake_bin" "$library"
+logs=$test_dir/logs
+mkdir -p "$fake_bin" "$library" "$logs"
 
 fail() {
 	printf '%s\n' "$1" >&2
@@ -31,16 +32,20 @@ chmod +x "$fake_bin/rclone"
 
 run_helper() {
 	: >"$calls"
-	MUSIC_SYNC_SOURCE=$library PATH=$fake_bin:$PATH CALLS=$calls sh "$helper" "$@"
+	MUSIC_SYNC_SOURCE=$library MUSIC_SYNC_LOGS=$logs PATH=$fake_bin:$PATH CALLS=$calls sh "$helper" "$@"
 }
 
 run_helper </dev/null >/dev/null
 grep -q "^rclone copy --checksum --exclude .\* --exclude .\*/\*\* --progress $library proton:Music/CD$" "$calls" ||
 	fail 'music-sync must copy with checksums to proton:Music/CD.'
 ! grep -q '^rclone sync' "$calls" || fail 'A plain music-sync must never run rclone sync.'
+grep -q "^rclone copy --checksum --progress $logs proton:Music/.riplogs$" "$calls" ||
+	fail 'music-sync must copy the rip logs to proton:Music/.riplogs.'
 
 run_helper --dry-run </dev/null >/dev/null
 grep -q '^rclone copy .* --dry-run ' "$calls" || fail '--dry-run must pass --dry-run to rclone copy.'
+grep -q "^rclone copy --checksum --dry-run $logs proton:Music/.riplogs$" "$calls" ||
+	fail '--dry-run must also preview the rip logs.'
 
 run_helper --mirror </dev/null >/dev/null 2>&1 && fail '--mirror without a terminal must refuse.'
 ! grep -q '^rclone sync' "$calls" || fail 'A refused --mirror must not run rclone sync.'

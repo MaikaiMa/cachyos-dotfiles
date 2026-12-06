@@ -1,0 +1,155 @@
+#!/bin/sh
+# Record whipper's AccurateRip result in each track's FLAC tags, and list
+# tracks whose rip is not verified (ADR-0034, docs/music.md).
+set -eu
+
+library=${MUSIC_RIPTAG_LIBRARY:-$HOME/Music}
+
+usage() {
+	cat <<'EOF'
+Usage: music-riptag LOG DIR [LOG-NAME]
+       music-riptag --report [DIR]
+
+Writes RIP_STATUS, RIP_CONFIDENCE, RIP_DATE and RIP_LOG to every FLAC in DIR,
+matching tracks to the whipper LOG by track number. RIP_LOG records LOG-NAME
+(default: the LOG file name), the name of the log in proton:Music/.riplogs.
+
+RIP_STATUS is one of:
+  accurate            matches AccurateRip (RIP_CONFIDENCE: how many rips agree)
+  not verified        AccurateRip knows the track but the rip does not match
+  not in accuraterip  AccurateRip does not know this pressing
+  copy error          the two reads differed; rip again
+  skipped             whipper did not rip the track
+
+--report lists the tracks in DIR (default ~/Music) that are not accurate, and
+the albums ripped before rip status tags existed.
+EOF
+}
+
+die() {
+	printf 'music-riptag: %s\n' "$1" >&2
+	exit 1
+}
+
+# Prints "track<TAB>status<TAB>confidence" per ripped track of a whipper log.
+parse_log() {
+	awk '
+	function value(line) {
+		sub(/^[^:]*:[ ]*/, "", line)
+		gsub(/^'\''|'\''$/, "", line)
+		return line
+	}
+	function flush(  st) {
+		if (track == "" || track + 0 == 0) return
+		if (copy != "Copy OK") st = (copy ~ /skipped/ ? "skipped" : "copy error")
+		else if (best != "") st = "accurate"
+		else if (found) st = "not verified"
+		else st = "not in accuraterip"
+		printf "%d\t%s\t%s\n", track, st, best
+	}
+	/^Tracks:/ { in_tracks = 1; next }
+	in_tracks && /^[^ ]/ { flush(); track = ""; in_tracks = 0 }
+	!in_tracks { next }
+	/^  [0-9]+:/ {
+		flush()
+		track = $1
+		sub(/:$/, "", track)
+		copy = ""; best = ""; found = 0; exact = 0
+		next
+	}
+	/^      Result:/ {
+		result = value($0)
+		exact = (result ~ /exact match/ && result !~ /NO exact/)
+		if (result ~ /^Found/) found = 1
+		next
+	}
+	/^      Confidence:/ {
+		confidence = value($0) + 0
+		if (exact && (best == "" || confidence > best + 0)) best = confidence
+		next
+	}
+	/^    Status:/ { copy = value($0) }
+	END { if (in_tracks) flush() }
+	' "$1"
+}
+
+track_number() {
+	number=$(metaflac --show-tag=TRACKNUMBER "$1" | sed -n '1s/^[^=]*=0*\([0-9][0-9]*\).*/\1/p')
+	if [ -z "$number" ]; then
+		name=${1##*/}
+		number=$(printf '%s\n' "$name" | sed -n 's/^0*\([0-9][0-9]*\).*/\1/p')
+	fi
+	printf '%s\n' "$number"
+}
+
+tag_dir() {
+	log=$1
+	dir=$2
+	log_name=$3
+	[ -f "$log" ] || die "$log does not exist."
+	[ -d "$dir" ] || die "$dir does not exist."
+	results=$(parse_log "$log")
+	[ -n "$results" ] || die "$log lists no ripped tracks."
+	rip_date=$(sed -n 's/^Log creation date: *\([0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\).*/\1/p' "$log" | head -n 1)
+	find "$dir" -maxdepth 1 -name '*.flac' | sort | while IFS= read -r file; do
+		number=$(track_number "$file")
+		line=$(printf '%s\n' "$results" | awk -F '\t' -v n="$number" '$1 == n && n != ""')
+		if [ -z "$line" ]; then
+			printf 'music-riptag: %s is not in %s; it gets no rip status.\n' "${file##*/}" "${log##*/}" >&2
+			continue
+		fi
+		status=$(printf '%s\n' "$line" | cut -f 2)
+		confidence=$(printf '%s\n' "$line" | cut -f 3)
+		set -- --remove-tag=RIP_STATUS --remove-tag=RIP_CONFIDENCE \
+			--remove-tag=RIP_DATE --remove-tag=RIP_LOG \
+			--set-tag="RIP_STATUS=$status" --set-tag="RIP_LOG=$log_name"
+		[ -z "$confidence" ] || set -- "$@" --set-tag="RIP_CONFIDENCE=$confidence"
+		[ -z "$rip_date" ] || set -- "$@" --set-tag="RIP_DATE=$rip_date"
+		metaflac "$@" "$file"
+		[ "$status" = accurate ] ||
+			printf 'Track %s (%s): %s\n' "$number" "${file##*/}" "$status"
+	done
+}
+
+report() {
+	dir=$1
+	[ -d "$dir" ] || die "$dir does not exist."
+	find "$dir" -name '*.flac' ! -path '*/.*' | sort | while IFS= read -r file; do
+		status=$(metaflac --show-tag=RIP_STATUS "$file" | sed -n '1s/^[^=]*=//p')
+		case $status in
+		accurate) ;;
+		'')
+			album=${file%/*}
+			printf 'no rip status\t%s/\n' "${album#"$dir"/}"
+			;;
+		*) printf '%s\t%s\n' "$status" "${file#"$dir"/}" ;;
+		esac
+	done | uniq
+}
+
+command -v metaflac >/dev/null 2>&1 || die "metaflac is not installed; install flac (packages/pacman.txt)."
+
+case ${1-} in
+-h | --help)
+	usage
+	exit 0
+	;;
+--report)
+	[ $# -le 2 ] || {
+		usage >&2
+		exit 2
+	}
+	report "${2:-$library}"
+	;;
+'' | -*)
+	usage >&2
+	exit 2
+	;;
+*)
+	[ $# -ge 2 ] && [ $# -le 3 ] || {
+		usage >&2
+		exit 2
+	}
+	tag_dir "$1" "$2" "${3:-${1##*/}}"
+	;;
+esac

@@ -7,7 +7,6 @@ plugins:
   - fetchart
   - embedart
   - lyrics
-  - lastgenre
   - replaygain
   - hook
 
@@ -43,15 +42,12 @@ lyrics:
   synced: yes
   sources: [lrclib]
 
-# The genre vocabulary comes from the genre work in ~/.config/beets/genres/.
-lastgenre:
-  auto: yes
-  source: album
-  count: 3
-  whitelist: ~/.config/beets/genres/whitelist.txt
-  canonical: ~/.config/beets/genres/canonical.yaml
-  prefer_specific: no
-  force: no
+# LRCLIB first; beets stops at the first source with any lyrics, so rip-cd
+# retries tracks without synced lyrics on lrcmux (synced-lyrics.yaml).
+
+# Genres: lastgenre is off because Last.fm now refuses its API key ("Pro
+# Required"). rip-cd runs music-genre, which suggests genres from MusicBrainz
+# mapped onto ~/.config/beets/genres/ and sets them after confirmation.
 
 replaygain:
   auto: yes

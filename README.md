@@ -33,7 +33,7 @@ chezmoi/                  chezmoi source tree for home-directory files
   dot_config/vicinae/     launcher theme and glass, imported into settings.json; see docs/launcher.md
   dot_config/mimeapps.list default applications
   dot_config/xdg-terminals.list terminal for launcher-started terminal apps (Ghostty)
-  dot_config/beets/genres/ genre whitelist and canonical tree for beets lastgenre; see docs/music-genres.md
+  dot_config/beets/genres/ genre whitelist and canonical tree for music-genre; see docs/music-genres.md
   dot_config/wallpapers/  wallpaper repositories cloned by wallpaper-favorites
   dot_gitconfig           Git credential helper
   private_dot_ssh/        SSH client configuration
@@ -312,8 +312,9 @@ own Linux client. Both need a one-time sign-in; see
 
 `rip-cd` rips a CD with whipper and files it into `~/Music` with beets,
 including MusicBrainz tags, cover art, synced lyrics (embedded and as `.lrc`
-sidecars through `music-lrc`) and genres; `music-sync`
-copies the library to Proton Drive. The drive offset is set once per drive;
+sidecars through `music-lrc`), genres and the AccurateRip result per track
+(`music-riptag`); `music-sync` copies the library and the rip logs to Proton
+Drive. The drive offset is set once per drive;
 see [docs/music.md](docs/music.md) and ADR-0034.
 
 ## Mail
