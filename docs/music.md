@@ -131,7 +131,10 @@ rip-cd --barcode 8712345678901
 ```
 
 `rip-cd` looks the barcode up in MusicBrainz, asks which release to use when
-several share it, and passes that release to whipper and to beets. A rip
+several share it, and passes that release to whipper and to beets. When
+MusicBrainz does not know the barcode, which happens with Dutch pressings
+(barcodes starting with 871), `rip-cd` says so and rips anyway: pick the
+release at the beets prompt with `I`, as described below. A rip
 that is already waiting in staging can be matched the same way:
 
 ```fish

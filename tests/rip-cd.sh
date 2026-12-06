@@ -138,6 +138,14 @@ CURL_BODY=$two_releases run_helper --device "$device" --barcode 8712345678901 </
 ! grep -q '^whipper' "$calls" || fail 'An unresolved barcode must not start whipper.'
 
 reset_home
+CURL_BODY='{"releases":[]}' run_helper --device "$device" --barcode 8711211700826 </dev/null >/dev/null 2>"$test_dir/err" ||
+	fail 'An unknown barcode must not stop the rip.'
+grep -q 'knows no release with barcode 8711211700826; continuing without it' "$test_dir/err" ||
+	fail 'An unknown barcode must be reported.'
+grep -q '^whipper .*rip ' "$calls" || fail 'An unknown barcode must still rip.'
+! grep -q -- '--release-id\|--search-id' "$calls" || fail 'An unknown barcode must not pass a release.'
+
+reset_home
 run_helper --device "$device" --release https://musicbrainz.org/release/11111111-2222-3333-4444-555555555555 </dev/null >/dev/null
 grep -q -- '--release-id 11111111-2222-3333-4444-555555555555$' "$calls" || fail '--release must accept a MusicBrainz URL.'
 

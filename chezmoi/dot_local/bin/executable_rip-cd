@@ -76,7 +76,8 @@ valid_release() {
 	printf '%s\n' "$1" | grep -Eq '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 }
 
-# Prints the MusicBrainz release ID for a barcode; asks when several match.
+# Prints the MusicBrainz release ID for a barcode; asks when several match and
+# prints nothing for an unknown barcode, so the rip goes on without it.
 release_for_barcode() {
 	barcode=$1
 	require_command curl curl
@@ -96,7 +97,11 @@ release_for_barcode() {
 		| @tsv')
 	count=$(printf '%s' "$matches" | grep -c . || true)
 	case $count in
-	0) die "MusicBrainz knows no release with barcode $barcode; see docs/music.md." ;;
+	0)
+		printf 'MusicBrainz knows no release with barcode %s; continuing without it.\n' "$barcode" >&2
+		printf '%s\n' 'Pick the release at the beets prompt with I (enter Id); see docs/music.md.' >&2
+		return 0
+		;;
 	1)
 		printf '%s\n' "$matches" | cut -f 2-6 | tr '\t' ' ' | sed 's/^/Found: /' >&2
 		printf '%s\n' "$matches" | cut -f 1
