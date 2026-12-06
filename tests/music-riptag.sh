@@ -38,6 +38,9 @@ make_flac "$album/02 - Two.flac" 2
 make_flac "$album/03 - Three.flac" 3
 make_flac "$album/04 - Four.flac" ''
 make_flac "$album/05 - Five.flac" 5
+make_flac "$album/06 - Six.flac" 6
+make_flac "$album/07 - Seven.flac" 7
+metaflac --set-tag='RIP_REPAIR=majority of 3 reads, confirmed by CTDB' "$album/07 - Seven.flac"
 
 log="$test_dir/Artist - Album.log"
 cat >"$log" <<'EOF'
@@ -94,6 +97,14 @@ Tracks:
     AccurateRip v2: {}
     Status: Error, CRC mismatch
 
+  6:
+    Filename: /home/x/Music/.rip-staging/DiscId-/06 - Six.flac
+    Status: Track not ripped (skipped)
+
+  7:
+    Filename: /home/x/Music/.rip-staging/DiscId-/07 - Seven.flac
+    Status: Track not ripped (skipped)
+
 Conclusive status report:
   AccurateRip summary: Some tracks could not be verified as accurate (3/4 got no match)
   Health status: There were errors
@@ -115,6 +126,10 @@ one="$album/01 - It's One.flac"
 [ "$(tag "$album/04 - Four.flac" RIP_STATUS)" = 'copy error' ] ||
 	fail 'A CRC mismatch must be a copy error, found by file name without TRACKNUMBER.'
 [ -z "$(tag "$album/05 - Five.flac" RIP_STATUS)" ] || fail 'A track missing from the log gets no status.'
+[ "$(tag "$album/06 - Six.flac" RIP_STATUS)" = replaced ] ||
+	fail 'A file for a track whipper skipped must be marked replaced.'
+[ "$(tag "$album/07 - Seven.flac" RIP_STATUS)" = repaired ] ||
+	fail 'A skipped track rebuilt by rip-repair must be marked repaired.'
 grep -q '05 - Five.flac is not in' "$test_dir/err" || fail 'A track missing from the log must be reported.'
 grep -q '^Track 2 (02 - Two.flac): not verified$' "$test_dir/out" || fail 'Unverified tracks must be listed.'
 ! grep -q '^Track 1 ' "$test_dir/out" || fail 'Accurate tracks must not be listed.'

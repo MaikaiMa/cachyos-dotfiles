@@ -121,6 +121,77 @@ rip-cd --resume --multi-disc
 Only stage discs of one release at a time; `--multi-disc` imports all of
 staging as a single album.
 
+### Damaged discs
+
+whipper reads every track twice and tries a track up to five times before
+it gives up, and then `rip-cd` stops. Clean the disc first: a soft cloth,
+water or a drop of washing-up liquid, wiping straight from the centre
+outward. A scratch on the label side has damaged the data layer itself;
+cleaning and polishing cannot bring that back, but a repair often can.
+When a scratch still stops the rip, rip the rest of the disc and skip the
+tracks that cannot be read:
+
+```fish
+rip-cd --keep-going
+```
+
+`rip-cd` lists the tracks it could not read and stops before the import.
+Leave the disc in the drive and repair them:
+
+```fish
+rip-cd --repair
+```
+
+`rip-cd --repair` runs `rip-repair`, which:
+
+1. reads each skipped track three more times with `cd-paranoia` (whipper's
+   read engine), at the drive offset and sector range whipper used;
+2. keeps, per sample, the value most reads agree on: a scratch gives
+   different wrong samples on each read, the right ones come back the same;
+3. checks the whole disc against the
+   [CUETools database](http://cue.tools/wiki/CUETools_Database) (CTDB) with
+   `ctdb-cli`. CTDB stores, besides a checksum, a little parity data per
+   disc, enough to rebuild a rip with clicks and short dropouts bit for bit,
+   but not seconds of damage. When the disc differs, `rip-repair` repairs it
+   from that parity and checks that every track whipper read stays exactly
+   the same.
+
+A track is only kept when CTDB confirms the whole disc with at least two
+other rips; a single matching rip may be an earlier, damaged rip of this very
+disc. The track gets a `RIP_REPAIR` tag that says how, and the rip status
+`repaired` on import:
+
+```fish
+rip-cd --resume
+```
+
+When CTDB cannot repair it, more reads narrow the damage down, and another
+drive sometimes reads a scratch better:
+
+```fish
+rip-repair --reads 7
+```
+
+`--max-retries 0` lets whipper itself try a track without limit (this can
+take long). As a last resort, fill a gap with the same track from an earlier
+rip of this album, for example the copy on Proton Drive, under the name
+`rip-cd` lists, in the staging folder it names. Its rip status becomes
+`replaced`; without any file the album is imported with the gap.
+
+```fish
+rclone copyto 'proton:Music/CD/Artist/Album (1992)/06 - Title.flac' ~/Music/.rip-staging/DiscId-/'06 - Title.flac'
+```
+
+An earlier rip can look complete and still be damaged: EAC writes its best
+guess for sectors it cannot read and only notes "suspicious position" in its
+log, where whipper writes nothing. Two rips of the same disc are identical
+when their audio checksums match, whatever their tags; compare the tracks
+both rips have before trusting the earlier one:
+
+```fish
+metaflac --show-md5sum ~/Music/.rip-staging/DiscId-/'01 - Title.flac'
+```
+
 ## Fixing a wrong or missing match with the barcode
 
 The barcode under the CD case is the most reliable way to name the right
@@ -259,14 +330,17 @@ status travels with the file to Proton Drive and any player or computer:
 
 | Tag | Value |
 | --- | --- |
-| `RIP_STATUS` | `accurate`, `not verified`, `not in accuraterip`, `copy error` or `skipped` |
+| `RIP_STATUS` | `accurate`, `not verified`, `not in accuraterip`, `copy error`, `repaired` or `replaced` |
 | `RIP_CONFIDENCE` | for `accurate`: how many AccurateRip submissions match |
 | `RIP_DATE` | the day it was ripped |
 | `RIP_LOG` | the whipper log in `proton:Music/.riplogs` |
 
 `not verified` and `copy error` are worth a closer look: clean the disc and
-rip it again. `not in accuraterip` only means nobody submitted this pressing;
-the rip itself read the same twice. List every track that is not accurate,
+rip it again. `repaired` marks a track whipper could not read that
+`rip-repair` rebuilt and CTDB confirmed; `replaced` marks one whose file
+came from elsewhere; see [Damaged discs](#damaged-discs). `not in
+accuraterip` only means nobody submitted this pressing; the rip itself read
+the same twice. List every track that is not accurate,
 and every album ripped before these tags existed:
 
 ```fish

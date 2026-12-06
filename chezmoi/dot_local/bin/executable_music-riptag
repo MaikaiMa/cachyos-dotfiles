@@ -19,7 +19,10 @@ RIP_STATUS is one of:
   not verified        AccurateRip knows the track but the rip does not match
   not in accuraterip  AccurateRip does not know this pressing
   copy error          the two reads differed; rip again
-  skipped             whipper did not rip the track
+  replaced            whipper did not rip the track; the file in DIR was
+                      added by hand, for example from an earlier rip
+  repaired            whipper did not rip the track; rip-repair rebuilt it
+                      from new reads and CTDB (its RIP_REPAIR tag says how)
 
 --report lists the tracks in DIR (default ~/Music) that are not accurate, and
 the albums ripped before rip status tags existed.
@@ -41,7 +44,8 @@ parse_log() {
 	}
 	function flush(  st) {
 		if (track == "" || track + 0 == 0) return
-		if (copy != "Copy OK") st = (copy ~ /skipped/ ? "skipped" : "copy error")
+		# A file for a track whipper skipped was added by hand.
+		if (copy != "Copy OK") st = (copy ~ /skipped/ ? "replaced" : "copy error")
 		else if (best != "") st = "accurate"
 		else if (found) st = "not verified"
 		else st = "not in accuraterip"
@@ -100,6 +104,7 @@ tag_dir() {
 		fi
 		status=$(printf '%s\n' "$line" | cut -f 2)
 		confidence=$(printf '%s\n' "$line" | cut -f 3)
+		[ "$status" != replaced ] || [ -z "$(metaflac --show-tag=RIP_REPAIR "$file")" ] || status=repaired
 		set -- --remove-tag=RIP_STATUS --remove-tag=RIP_CONFIDENCE \
 			--remove-tag=RIP_DATE --remove-tag=RIP_LOG \
 			--set-tag="RIP_STATUS=$status" --set-tag="RIP_LOG=$log_name"

@@ -52,3 +52,9 @@ vicinae-bin
 # only release binaries and an AUR package; -bin repackages the upstream .deb
 # instead of a Rust/Tauri and whisper build.
 handy-bin
+
+# ctdb-cli verifies a rip against the CUETools database (CTDB) and repairs
+# small read errors from its parity data, for a disc with a damaged track
+# (docs/music.md, Damaged discs). CUETools itself is Windows-only; this builds
+# its libraries for .NET 10 and is not in the official repositories.
+ctdb-cli

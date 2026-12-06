@@ -54,6 +54,8 @@ require_files \
 	chezmoi/dot_config/beets/synced-lyrics.yaml \
 	chezmoi/dot_claude/skills/check-lyrics/SKILL.md \
 	chezmoi/dot_local/bin/executable_rip-cd \
+	chezmoi/dot_local/bin/executable_rip-repair \
+	chezmoi/dot_local/bin/executable_rip-vote \
 	chezmoi/dot_local/bin/executable_music-sync \
 	chezmoi/dot_local/bin/executable_music-lrc \
 	chezmoi/dot_local/bin/executable_music-riptag \
@@ -335,6 +337,7 @@ require_files \
 	tests/url-router.sh \
 	tests/proton-drive-login.sh \
 	tests/rip-cd.sh \
+	tests/rip-repair.sh \
 	tests/music-sync.sh \
 	tests/music-lrc.sh \
 	tests/music-riptag.sh \
@@ -488,6 +491,7 @@ shellcheck chezmoi/dot_local/bin/executable_focus-or-spawn \
 	chezmoi/dot_local/bin/executable_url-router \
 	chezmoi/dot_local/bin/executable_proton-drive-login \
 	chezmoi/dot_local/bin/executable_rip-cd \
+	chezmoi/dot_local/bin/executable_rip-repair \
 	chezmoi/dot_local/bin/executable_music-sync \
 	chezmoi/dot_local/bin/executable_music-lrc \
 	chezmoi/dot_local/bin/executable_music-riptag \
@@ -513,6 +517,7 @@ shfmt -d scripts/*.sh tests/*.sh \
 	chezmoi/dot_local/bin/executable_url-router \
 	chezmoi/dot_local/bin/executable_proton-drive-login \
 	chezmoi/dot_local/bin/executable_rip-cd \
+	chezmoi/dot_local/bin/executable_rip-repair \
 	chezmoi/dot_local/bin/executable_music-sync \
 	chezmoi/dot_local/bin/executable_music-lrc \
 	chezmoi/dot_local/bin/executable_music-riptag \
@@ -550,6 +555,7 @@ tests/focus-or-spawn.sh
 tests/url-router.sh
 tests/proton-drive-login.sh
 tests/rip-cd.sh
+tests/rip-repair.sh
 tests/music-sync.sh
 tests/music-lrc.sh
 tests/music-riptag.sh

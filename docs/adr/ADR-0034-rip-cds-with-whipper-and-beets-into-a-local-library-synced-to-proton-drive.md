@@ -63,6 +63,16 @@ moves or copies the sidecars with the track, so a rename in beets does not
 orphan them. A sidecar that differs and is newer than its track is treated as
 a hand edit and kept.
 
+A track whipper cannot read on a damaged disc is not left to a best guess.
+(Amended 2026-12-06: `rip-cd --keep-going` rips the rest and stops before
+the import; `rip-repair` reads the skipped tracks again with cd-paranoia,
+keeps per sample what most reads agree on, and verifies the whole disc
+against the CUETools database (CTDB), repairing it from CTDB's parity data
+when it differs. The track is kept only when CTDB confirms the disc with at
+least two rips and every track whipper read stays bit for bit the same.
+CUETools itself is Windows-only; `ctdb-cli` from the AUR builds its
+libraries for .NET, and the per-sample vote needs `python-numpy`.)
+
 whipper's configuration is not managed. whipper rewrites `whipper.conf`
 itself when `whipper offset find` and `whipper drive analyze` store the drive
 offset and cache behaviour, which are machine-specific. `rip-cd` passes every

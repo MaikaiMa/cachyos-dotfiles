@@ -39,7 +39,8 @@ fake() {
 		'[ "${WHIPPER_STATUS:-0}" -eq 0 ] || exit "$WHIPPER_STATUS"' \
 		'mkdir -p "$RIP_CD_STAGING/DiscId1-"' \
 		': >"$RIP_CD_STAGING/DiscId1-/01 - One.flac"' \
-		'printf "%s\n" "Log creation date: 2026-12-06T14:30:00Z" >"$RIP_CD_STAGING/DiscId1-/Artist - Album.log"'
+		'printf "%s\n" "Log creation date: 2026-12-06T14:30:00Z" >"$RIP_CD_STAGING/DiscId1-/Artist - Album.log"' \
+		'[ "${WHIPPER_SKIP:-no}" = no ] || { printf "%s\n" "Tracks:" "  2:" "    Filename: $RIP_CD_STAGING/DiscId1-/02 - Two.flac" "    Status: Track not ripped (skipped)" >>"$RIP_CD_STAGING/DiscId1-/Artist - Album.log"; exit 5; }'
 	fake beet \
 		'printf "beet %s\n" "$*" >>"$CALLS"' \
 		'[ "$1" = ls ] && { [ -z "${BEET_LS-}" ] || printf "%s\n" "$BEET_LS"; exit 0; }' \
@@ -49,6 +50,8 @@ fake() {
 		'find "$last" -name "*.flac" -delete'
 	fake music-riptag \
 		'printf "music-riptag %s\n" "$*" >>"$CALLS"'
+	fake rip-repair \
+		'printf "rip-repair %s\n" "$*" >>"$CALLS"'
 	fake music-genre \
 		'printf "music-genre %s\n" "$*" >>"$CALLS"'
 	fake metaflac \
@@ -144,6 +147,27 @@ grep -q 'knows no release with barcode 8711211700826; continuing without it' "$t
 	fail 'An unknown barcode must be reported.'
 grep -q '^whipper .*rip ' "$calls" || fail 'An unknown barcode must still rip.'
 ! grep -q -- '--release-id\|--search-id' "$calls" || fail 'An unknown barcode must not pass a release.'
+
+reset_home
+WHIPPER_SKIP=yes run_helper --device "$device" --keep-going --max-retries 0 </dev/null >/dev/null 2>"$test_dir/err" &&
+	fail 'A rip with skipped tracks must stop before the import.'
+grep -q -- 'rip --unknown .* --max-retries 0 --keep-going$' "$calls" ||
+	fail '--max-retries and --keep-going must reach whipper.'
+grep -q '^  02 - Two.flac$' "$test_dir/err" || fail 'The skipped tracks must be listed.'
+grep -q "^  $staging/DiscId1-$" "$test_dir/err" || fail 'The folder for a replacement must be named.'
+grep -q '^  rip-cd --repair$' "$test_dir/err" || fail 'Skipped tracks must point to rip-cd --repair.'
+run_helper --repair --device "$device" </dev/null >/dev/null
+grep -q "^rip-repair --device $device$" "$calls" || fail '--repair must hand the drive to rip-repair.'
+! grep -q '^beet import' "$calls" || fail 'A rip with skipped tracks must not be imported.'
+[ -f "$staging/DiscId1-/01 - One.flac" ] || fail 'A rip with skipped tracks must stay in staging.'
+run_helper --resume </dev/null >/dev/null
+grep -q "^beet import --move $staging/DiscId1-$" "$calls" || fail '--resume must import a rip with skipped tracks.'
+
+reset_home
+WHIPPER_STATUS=5 run_helper --device "$device" </dev/null >/dev/null 2>&1 &&
+	fail 'Without --keep-going, whipper exit 5 must fail.'
+run_helper --device "$device" --max-retries x </dev/null >/dev/null 2>&1 && fail '--max-retries must need a number.'
+run_helper --resume --keep-going </dev/null >/dev/null 2>&1 && fail '--keep-going must only work when ripping.'
 
 reset_home
 run_helper --device "$device" --release https://musicbrainz.org/release/11111111-2222-3333-4444-555555555555 </dev/null >/dev/null

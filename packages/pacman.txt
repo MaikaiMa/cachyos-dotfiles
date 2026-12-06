@@ -131,3 +131,5 @@ python-langdetect # beets lyrics: records the lyrics language
 python-pillow # beets fetchart and embedart: JPEG conversion and resizing
 imagemagick # rip-cd --cover: scale and convert a cover; cover size in the report
 chafa # rip-cd report: draws the cover in the terminal
+libcdio-paranoia # rip-repair: cd-paranoia reads a damaged track again
+python-numpy # rip-vote: per-sample majority of several reads

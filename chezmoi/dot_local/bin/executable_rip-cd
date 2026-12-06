@@ -13,7 +13,9 @@ musicbrainz=${RIP_CD_MUSICBRAINZ:-https://musicbrainz.org}
 usage() {
 	cat <<'EOF'
 Usage: rip-cd [--barcode CODE | --release MBID] [--device DEV] [--no-import]
+              [--max-retries N] [--keep-going]
        rip-cd --resume [--barcode CODE | --release MBID] [--multi-disc]
+       rip-cd --repair [--device DEV]
        rip-cd --discard
        rip-cd --report [QUERY]
        rip-cd --cover FILE|URL|auto [QUERY]
@@ -25,6 +27,12 @@ with beets, and removes the staging copy once beets has taken every track.
   --release MBID  match this MusicBrainz release ID or URL
   --device DEV    CD drive to read (default: the first /dev/sr*)
   --no-import     rip only; import later with --resume
+  --max-retries N read attempts per track before whipper gives up
+                  (default 5, 0 = no limit)
+  --keep-going    rip the other tracks when one cannot be read, then stop
+                  before the import so the tracks can be repaired
+  --repair        read the skipped tracks again and repair them with CTDB
+                  (rip-repair); the disc must still be in the drive
   --resume        import finished rips still waiting in staging
   --multi-disc    with --resume: import all staged discs as one album
   --discard       delete everything in staging
@@ -173,6 +181,15 @@ archive_logs() {
 	find "$1" -maxdepth 1 -name '*.log' | while IFS= read -r log; do
 		mv -f -- "$log" "$log_archive/$(archived_log_name "$log")"
 	done
+}
+
+# Prints the file names of the tracks whipper's logs in staging mark as not
+# ripped.
+skipped_tracks() {
+	find "$staging" -mindepth 2 -maxdepth 2 -name '*.log' -exec awk '
+	/^    Filename:/ { file = $0; sub(/^[^:]*:[ ]*/, "", file); gsub(/^'\''|'\''$/, "", file) }
+	/^    Status: .*skipped/ { n = split(file, part, "/"); print part[n] }
+	' {} +
 }
 
 import_rips() {
@@ -348,6 +365,8 @@ after_import() {
 
 mode=rip
 barcode=
+max_retries=
+keep_going=false
 release=
 device=
 multi_disc=false
@@ -371,8 +390,15 @@ while [ $# -gt 0 ]; do
 		shift 2
 		;;
 	--no-import) mode=rip-only && shift ;;
+	--max-retries)
+		[ $# -ge 2 ] || die "--max-retries needs a number."
+		max_retries=$2
+		shift 2
+		;;
+	--keep-going) keep_going=true && shift ;;
 	--resume) mode=resume && shift ;;
 	--discard) mode=discard && shift ;;
+	--repair) mode=repair && shift ;;
 	--report | --cover)
 		if [ "$1" = --cover ]; then
 			[ $# -ge 2 ] || die "--cover needs an image file, a URL or auto."
@@ -412,6 +438,17 @@ case $barcode in
 *[!0-9]*) die "a barcode has only digits: $barcode" ;;
 esac
 [ -z "$release" ] || valid_release "$release" || die "not a MusicBrainz release ID: $release"
+case $max_retries in
+'') ;;
+*[!0-9]*) die "--max-retries needs a number: $max_retries" ;;
+esac
+case $mode in
+rip | rip-only) ;;
+*)
+	[ -z "$max_retries" ] && [ "$keep_going" = false ] ||
+		die "--max-retries and --keep-going only work when ripping."
+	;;
+esac
 
 case $mode in
 report | cover)
@@ -435,6 +472,12 @@ discard)
 	printf 'Removed %s.\n' "$staging"
 	exit 0
 	;;
+repair)
+	if [ -n "$device" ]; then
+		exec rip-repair --device "$device"
+	fi
+	exec rip-repair
+	;;
 resume)
 	check_beets
 	[ -z "$barcode" ] || release=$(release_for_barcode "$barcode")
@@ -453,14 +496,26 @@ fi
 mkdir -p "$staging"
 set -- --prompt
 [ -z "$release" ] || set -- --release-id "$release"
+[ -z "$max_retries" ] || set -- "$@" --max-retries "$max_retries"
+[ "$keep_going" = false ] || set -- "$@" --keep-going
 # --unknown: beets does the tagging, so a disc MusicBrainz cannot identify by
-# its table of contents is still ripped and matched afterwards.
+# its table of contents is still ripped and matched afterwards. whipper exits
+# with 5 when --keep-going skipped tracks.
+status=0
 whipper --eject success cd --device "$device" rip --unknown \
 	--output-directory "$staging" \
 	--track-template '%I/%t - %n' \
 	--disc-template '%I/%A - %d' \
-	"$@" ||
-	die "whipper failed; the partial rip stays in $staging and the next rip-cd of this disc continues it."
+	"$@" || status=$?
+if [ "$status" -eq 5 ] && [ "$keep_going" = true ]; then
+	dir=$(find "$staging" -mindepth 2 -maxdepth 2 -name '*.log' -exec dirname {} \; | head -n 1)
+	printf '\nwhipper could not read these tracks:\n' >&2
+	skipped_tracks | sed 's/^/  /' >&2
+	printf 'Leave the disc in the drive and repair them from new reads and CTDB:\n  rip-cd --repair\nor put a FLAC of a track under that name in\n  %s\nfor example from an earlier rip. Then import, with or without it:\n  rip-cd --resume\n' "$dir" >&2
+	exit 1
+fi
+[ "$status" -eq 0 ] ||
+	die "whipper failed; the partial rip stays in $staging and the next rip-cd of this disc continues it. For a damaged disc, see --keep-going in docs/music.md."
 
 [ "$mode" = rip ] || {
 	printf 'Ripped to %s. Import it with: rip-cd --resume\n' "$staging"

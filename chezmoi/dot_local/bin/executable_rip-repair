@@ -1,0 +1,230 @@
+#!/bin/sh
+# Repair the tracks whipper could not read: read them again, keep per sample
+# what most reads agree on, and let the CUETools database (CTDB) verify the
+# disc and fix what is left (ADR-0034, docs/music.md, "Damaged discs").
+set -eu
+
+staging=${RIP_CD_STAGING:-$HOME/Music/.rip-staging}
+tab=$(printf '\t')
+
+usage() {
+	cat <<'EOF'
+Usage: rip-repair [--reads N] [--device DEV]
+
+For a rip that rip-cd --keep-going left in ~/Music/.rip-staging with tracks
+whipper could not read, with the same disc in the drive:
+
+  1. reads every skipped track N times (default 3) with cd-paranoia, at the
+     drive offset and sector range whipper used;
+  2. keeps, per sample, the value most reads agree on;
+  3. checks the whole disc against CTDB and, when it differs, repairs it
+     from CTDB's parity data; the other tracks must stay bit for bit the
+     same.
+
+A track is only written when CTDB confirms the whole disc with at least two
+independent rips. It is tagged RIP_REPAIR and gets the rip status
+"repaired" on import. Then: rip-cd --resume
+
+  --reads N     reads per track (at least 2; more helps a bad scratch)
+  --device DEV  CD drive to read (default: the first /dev/sr*)
+EOF
+}
+
+die() {
+	printf 'rip-repair: %s\n' "$1" >&2
+	exit 1
+}
+
+require_command() {
+	command -v "$1" >/dev/null 2>&1 || die "$1 is not installed; install $2 (packages/)."
+}
+
+# Prints "number<TAB>start sector<TAB>end sector<TAB>status<TAB>file" per track
+# of a whipper log; the file is the base name whipper gave the track.
+log_tracks() {
+	awk '
+	function value(line) {
+		sub(/^[^:]*:[ ]*/, "", line)
+		gsub(/^'\''|'\''$/, "", line)
+		return line
+	}
+	/^TOC:/ { section = "toc"; next }
+	/^Tracks:/ { section = "tracks"; next }
+	/^[^ ]/ { section = "" }
+	section != "" && /^  [0-9]+:$/ { track = $1 + 0; next }
+	section == "toc" && /^    Start sector:/ { start[track] = value($0) }
+	section == "toc" && /^    End sector:/ { end[track] = value($0) }
+	section == "tracks" && /^    Filename:/ { n = split(value($0), part, "/"); file[track] = part[n] }
+	section == "tracks" && /^    Status:/ { status[track] = (value($0) ~ /skipped/ ? "skipped" : "ripped") }
+	END {
+		for (t = 0; t <= 99; t++)
+			if (t in status) printf "%d\t%s\t%s\t%s\t%s\n", t, start[t], end[t], status[t], file[t]
+	}
+	' "$1"
+}
+
+# cd-paranoia time for a sector count: hh:mm:ss.ff with 75 sectors a second.
+sector_time() {
+	printf '%02d:%02d:%02d.%02d' "$(($1 / 270000))" "$(($1 / 4500 % 60))" "$(($1 / 75 % 60))" "$(($1 % 75))"
+}
+
+ctdb() {
+	(cd "$dir" && ctdb-cli "$@" "$cue_name") 2>&1 || true
+}
+
+# True when CTDB confirms the disc with at least two rips: one rip may be an
+# earlier, damaged rip of this very disc.
+confirmed() {
+	status=$(printf '%s\n' "$1" | sed -n 's/^Status: *//p' | head -n 1)
+	confidence=$(printf '%s\n' "$1" | sed -n 's/^Confidence: *\([0-9][0-9]*\).*/\1/p' | head -n 1)
+	case $status in
+	'verified OK'*) [ "${confidence:-0}" -ge 2 ] ;;
+	*) return 1 ;;
+	esac
+}
+
+reads=3
+device=
+while [ $# -gt 0 ]; do
+	case $1 in
+	--reads)
+		[ $# -ge 2 ] || die "--reads needs a number."
+		reads=$2
+		shift 2
+		;;
+	--device)
+		[ $# -ge 2 ] || die "--device needs a device path."
+		device=$2
+		shift 2
+		;;
+	-h | --help)
+		usage
+		exit 0
+		;;
+	*)
+		usage >&2
+		exit 2
+		;;
+	esac
+done
+case $reads in
+'' | *[!0-9]*) die "--reads needs a number: $reads" ;;
+esac
+[ "$reads" -ge 2 ] || die "--reads needs at least 2 reads to compare."
+
+require_command cd-paranoia libcdio-paranoia
+require_command ctdb-cli 'ctdb-cli (AUR)'
+require_command flac flac
+require_command metaflac flac
+require_command rip-vote python-numpy
+if [ -z "$device" ]; then
+	for candidate in /dev/sr*; do
+		[ -e "$candidate" ] && device=$candidate && break
+	done
+	[ -n "$device" ] || die "no CD drive found; pass --device."
+fi
+
+set -- "$staging"/*/*.log
+[ -e "$1" ] || die "no finished rip in $staging; rip with: rip-cd --keep-going"
+[ $# -eq 1 ] || die "$staging holds more than one rip; repair one disc at a time."
+log=$1
+dir=${log%/*}
+set -- "$dir"/*.cue
+[ -e "$1" ] || die "whipper wrote no cue sheet in $dir."
+cue_name=${1##*/}
+offset=$(sed -n 's/^  Read offset correction: *//p' "$log" | head -n 1)
+[ -n "$offset" ] || die "the log does not name the read offset: $log"
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+trap 'exit 130' HUP INT TERM
+log_tracks "$log" >"$work/tracks"
+! grep -q '^0	' "$work/tracks" || die "the rip has a hidden track before track 1; repair it by hand."
+grep -q "	skipped	" "$work/tracks" || die "every track in $dir was ripped; nothing to repair."
+while IFS="$tab" read -r number start end status file; do
+	[ -n "$start" ] && [ -n "$end" ] && [ -n "$file" ] || die "the log lacks the position of track $number."
+	[ "$status" = ripped ] || [ ! -e "$dir/$file" ] ||
+		die "$file is already in $dir; remove it to repair the track from the disc."
+	[ "$status" = skipped ] || [ -e "$dir/$file" ] || die "$file is missing from $dir."
+done <"$work/tracks"
+
+restore() {
+	while IFS="$tab" read -r _ _ _ restore_status restore_file; do
+		[ "$restore_status" = ripped ] || rm -f -- "$dir/$restore_file"
+	done <"$work/tracks"
+}
+
+while IFS="$tab" read -r number start end status file; do
+	[ "$status" = skipped ] || continue
+	sectors=$((end - start))
+	read_count=1
+	while [ "$read_count" -le "$reads" ]; do
+		printf 'Reading track %s, %s of %s...\n' "$number" "$read_count" "$reads"
+		cd-paranoia --sample-offset="$offset" --force-cdrom-device "$device" \
+			"${number}[00:00:00.00]-${number}[$(sector_time "$sectors")]" \
+			"$work/$number-$read_count.wav" >"$work/paranoia.log" 2>&1 ||
+			die "cd-paranoia could not read track $number; see whether the disc is in $device."
+		read_count=$((read_count + 1))
+	done
+	printf 'Track %s: ' "$number"
+	set --
+	read_count=1
+	while [ "$read_count" -le "$reads" ]; do
+		set -- "$@" "$work/$number-$read_count.wav"
+		read_count=$((read_count + 1))
+	done
+	rip-vote "$work/$number-vote.wav" "$@"
+	flac --silent --force -o "$dir/$file" "$work/$number-vote.wav"
+done <"$work/tracks"
+
+printf 'Checking the disc against CTDB...\n'
+result=$(ctdb verify)
+if confirmed "$result"; then
+	method="majority of $reads reads, confirmed by CTDB"
+else
+	printf '%s\n' "$result" | grep -q 'CanRecover: True' || {
+		restore
+		die "CTDB cannot repair this disc: it does not know it, or too much differs. Try more reads (--reads 7), another drive, or a replacement file (docs/music.md, Damaged discs)."
+	}
+	printf 'Repairing from CTDB parity data...\n'
+	ctdb repair >"$work/repair.log"
+	repaired=$dir/${cue_name%.cue}_repaired.wav
+	[ -f "$repaired" ] || {
+		restore
+		die "CTDB could not repair this disc; too much differs. Try more reads (--reads 7) or another drive."
+	}
+	mv -- "$repaired" "$work/repaired.wav"
+	position=0
+	while IFS="$tab" read -r number start end status file; do
+		samples=$(((end - start + 1) * 588))
+		if [ "$status" = skipped ]; then
+			flac --silent --force --skip="$position" --until="$((position + samples))" \
+				-o "$work/$number.flac" "$work/repaired.wav"
+		else
+			flac --silent --force -0 --skip="$position" --until="$((position + samples))" \
+				-o "$work/track.flac" "$work/repaired.wav"
+			[ "$(metaflac --show-md5sum "$work/track.flac")" = "$(metaflac --show-md5sum "$dir/$file")" ] || {
+				restore
+				die "the repair would change track $number, which whipper read correctly; nothing is kept."
+			}
+		fi
+		position=$((position + samples))
+	done <"$work/tracks"
+	while IFS="$tab" read -r number start end status file; do
+		[ "$status" = ripped ] || mv -f -- "$work/$number.flac" "$dir/$file"
+	done <"$work/tracks"
+	result=$(ctdb verify)
+	confirmed "$result" || {
+		restore
+		die "the repaired disc still does not match CTDB; nothing is kept."
+	}
+	method="majority of $reads reads, repaired from CTDB parity"
+fi
+
+printf '%s\n' "$result" | sed -n 's/^Status: */CTDB: /p' | head -n 1
+while IFS="$tab" read -r number start end status file; do
+	[ "$status" = skipped ] || continue
+	metaflac --set-tag="RIP_REPAIR=$method" "$dir/$file"
+	printf 'Repaired track %s: %s\n' "$number" "$file"
+done <"$work/tracks"
+printf 'Import with: rip-cd --resume\n'
