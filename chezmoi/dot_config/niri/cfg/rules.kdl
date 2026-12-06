@@ -28,9 +28,10 @@ window-rule {
 }
 
 // Mail and Blip (file transfer; its X11 class is MainKt): things that arrive
-// and want an answer.
+// and want an answer. Anytype holds the household administration that much
+// of that mail ends up in (docs/anytype.md).
 window-rule {
-    match app-id=r#"^(co\.hyprlab\.Hylki|MainKt)$"#
+    match app-id=r#"^(co\.hyprlab\.Hylki|MainKt|anytype)$"#
     open-on-workspace "inbox"
 }
 

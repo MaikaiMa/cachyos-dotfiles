@@ -20,6 +20,7 @@ binds {
     Mod3+Shift+A                        repeat=false hotkey-overlay-title=null { spawn "claude-desktop" "claude://code/new?source=desktop_action"; }
     Mod3+M                              repeat=false hotkey-overlay-title=null { spawn-sh "exec \"$HOME/.local/bin/focus-or-spawn\" co.hyprlab.Hylki flatpak run co.hyprlab.Hylki"; }
     Mod3+Shift+M                        repeat=false hotkey-overlay-title=null { spawn "flatpak" "run" "co.hyprlab.Hylki" "mailto:"; }
+    Mod3+N                              repeat=false hotkey-overlay-title=null { spawn-sh "exec \"$HOME/.local/bin/focus-or-spawn\" anytype anytype --ozone-platform-hint=auto"; }
     Mod+Shift+Space                     repeat=false hotkey-overlay-title=null { spawn "vicinae" "vicinae://launch/@maikel/proton-pass-quick-access/quick-access?toggle=true"; }
     Mod+Shift+Alt+Space                 repeat=false hotkey-overlay-title=null { spawn "1password" "--quick-access"; }
     Mod+Ctrl+Space                      repeat=false hotkey-overlay-title=null { spawn "vicinae" "vicinae://launch/@maikel/raindrop-launcher/search?toggle=true"; }

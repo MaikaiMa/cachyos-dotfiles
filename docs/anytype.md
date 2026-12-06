@@ -59,6 +59,12 @@ background.
    claude mcp list
    ```
 
+## Opening the app
+
+`Mod3+N` (Caps+N, for notes) focuses the Anytype window or starts it. It
+opens on the `inbox` workspace, next to mail, where much of the household
+administration arrives.
+
 ## Use from the terminal
 
 `anytype-cd schema` shows the chosen type's properties with their key and
