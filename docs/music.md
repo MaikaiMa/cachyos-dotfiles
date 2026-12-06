@@ -73,7 +73,11 @@ present, that its offset is set, and that the genre files exist. Then it:
 6. asks lrcmux for synced lyrics for every track that got only plain or no
    lyrics from LRCLIB: beets stops at the first source with any lyrics, so a
    plain LRCLIB entry would otherwise hide a synced one elsewhere;
-7. prints a short report per album: folder, release (country, label,
+7. times the plain lyrics that are left from the audio with `music-lrc-align`
+   (see [Making synced lyrics from plain ones](#making-synced-lyrics-from-plain-ones)),
+   about 30 seconds per track; only results rated good are written, rough
+   ones stay plain and wait in `~/.cache/music-lrc-align` for review;
+8. prints a short report per album: folder, release (country, label,
    catalogue number, barcode), rip status, genres, lyrics and the cover:
    its size, its source and, with `chafa` in Ghostty, the image itself.
 
@@ -318,7 +322,9 @@ was tried and timed no better than `small.en`.
 ## Making synced lyrics from plain ones
 
 When no synced lyrics exist anywhere, `music-lrc-align` times the plain
-lyrics from the audio. whisper-cpp transcribes the track twice: once with the
+lyrics from the audio; `rip-cd` runs it after every import. The words stay
+exactly as in the plain lyrics, only blank lines between verses go: whisper's
+own transcription only decides when each line starts. whisper-cpp transcribes the track twice: once with the
 lyrics as a prompt carried through the whole song, which hears the most, and
 once without, which confirms it. Every line gets the moment its words are
 heard; lines neither run heard are placed between their neighbours. On one
@@ -377,10 +383,9 @@ music-lrc
 music-lrc ~/Music/Artist
 ```
 
-`--force` also replaces sidecars that are newer than their track. Two things
-are not cleaned up automatically: when lyrics change from plain to synced,
-the old `.txt` stays next to the new `.lrc`, and removing lyrics from the
-tags leaves the sidecar in place.
+`--force` also replaces sidecars that are newer than their track. When
+lyrics change from plain to synced, the old `.txt` is removed; removing
+lyrics from the tags leaves the sidecar in place.
 
 For the existing collection, whose `.lrc` files were made separately, embed
 those lyrics before beets writes the files, or the sidecars are rewritten

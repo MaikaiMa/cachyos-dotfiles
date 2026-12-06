@@ -54,6 +54,9 @@ fake() {
 		'printf "rip-repair %s\n" "$*" >>"$CALLS"'
 	fake music-genre \
 		'printf "music-genre %s\n" "$*" >>"$CALLS"'
+	fake music-lrc-align \
+		'printf "music-lrc-align %s\n" "$*" >>"$CALLS"' \
+		'exit "${ALIGN_STATUS:-0}"'
 	fake metaflac \
 		'for arg; do case $arg in --export-picture-to=*) [ "${FAKE_COVER:-no}" = no ] || head -c 2048 /dev/zero >"${arg#*=}" ;; esac; done'
 	fake magick \
@@ -103,6 +106,33 @@ BEET_LS='Artist - Album' run_helper --device "$device" </dev/null >/dev/null 2>&
 grep -q '^music-genre added:[0-9T:-]*\.\.$' "$calls" || fail 'rip-cd must set the genres of the imported album.'
 grep -q "^beet -c $home/.config/beets/synced-lyrics.yaml lyrics added:[0-9T:-]*\\.\\. ^lyrics::^\\\\\[$" "$calls" ||
 	fail 'rip-cd must retry tracks without synced lyrics on lrcmux.'
+! grep -q '^music-lrc-align' "$calls" || fail 'An album without plain lyrics must not be timed.'
+
+reset_home
+album=$home/Music/Artist/Album
+mkdir -p "$album"
+: >"$album/01 - One.flac"
+: >"$album/01 - One.txt"
+BEET_LS=$album run_helper --device "$device" </dev/null >"$test_dir/out" 2>&1
+grep -q "^music-lrc-align --write $album$" "$calls" || fail 'rip-cd must time plain lyrics from the audio.'
+[ "$(grep -n '^music-lrc-align' "$calls" | cut -d: -f1)" -gt "$(grep -n 'synced-lyrics.yaml lyrics' "$calls" | cut -d: -f1)" ] ||
+	fail 'rip-cd must time plain lyrics only after the lrcmux retry.'
+grep -q 'Timing the plain lyrics of 1 track(s)' "$test_dir/out" || fail 'The timing step must say how many tracks it handles.'
+
+reset_home
+mkdir -p "$album"
+: >"$album/01 - One.flac"
+: >"$album/01 - One.txt"
+ALIGN_STATUS=1 BEET_LS=$album run_helper --device "$device" </dev/null >"$test_dir/out" 2>&1 ||
+	fail 'A rough timing result must not fail the rip.'
+grep -q 'rough timing was not written' "$test_dir/out" || fail 'A rough timing result must be reported.'
+reset_home
+mkdir -p "$album"
+: >"$album/01 - One.txt"
+ALIGN_STATUS=3 BEET_LS=$album run_helper --device "$device" </dev/null >"$test_dir/out" 2>&1 ||
+	fail 'A failing timing step must not fail the rip.'
+grep -q "timing the plain lyrics failed; run: music-lrc-align --write '$album'" "$test_dir/out" ||
+	fail 'A failing timing step must say how to retry.'
 
 reset_home
 BEET_KEEPS=yes run_helper --device "$device" </dev/null >/dev/null 2>&1 &&

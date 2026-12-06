@@ -139,7 +139,7 @@ for target in "$@"; do
 	elif [ -d "$target" ]; then
 		find "$target" -mindepth 1 -name '.*' -prune -o -name '*.txt' -print | sort >"$work/list"
 		while IFS= read -r plain; do
-			[ -f "${plain%.txt}.flac" ] || continue
+			[ -f "${plain%.txt}.flac" ] && [ ! -e "${plain%.txt}.lrc" ] || continue
 			align_track "${plain%.txt}.flac" </dev/null
 		done <"$work/list"
 	else

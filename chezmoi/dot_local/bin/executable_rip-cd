@@ -245,6 +245,27 @@ retry_synced_lyrics() {
 		printf '%s\n' 'rip-cd: the lrcmux lookup failed; the plain lyrics stay.' >&2
 }
 
+# Plain lyrics that lrcmux could not replace get their timing from the audio;
+# music-lrc-align writes only results it rates good.
+align_plain_lyrics() {
+	command -v music-lrc-align >/dev/null 2>&1 || return 0
+	# shellcheck disable=SC2016
+	beet ls -a -f '$path' "$1" | while IFS= read -r album; do
+		[ -d "$album" ] || continue
+		plain=$(find "$album" -name '.*' -prune -o -name '*.txt' -print | grep -c . || true)
+		[ "$plain" -gt 0 ] || continue
+		printf '\nTiming the plain lyrics of %s track(s) from the audio...\n' "$plain"
+		status=0
+		music-lrc-align --write "$album" </dev/null || status=$?
+		case $status in
+		0) ;;
+		1) printf 'rip-cd: rough timing was not written; review it in %s\n' \
+			"${XDG_CACHE_HOME:-$HOME/.cache}/music-lrc-align" >&2 ;;
+		*) printf 'rip-cd: timing the plain lyrics failed; run: music-lrc-align --write %s\n' "'$album'" >&2 ;;
+		esac
+	done
+}
+
 count_matching() {
 	find "$1" -maxdepth 1 -name "$2" | grep -c . || true
 }
@@ -364,6 +385,7 @@ after_import() {
 	music-genre "$1" ||
 		printf 'rip-cd: setting the genres failed; run: music-genre %s\n' "'$1'" >&2
 	retry_synced_lyrics "$1"
+	align_plain_lyrics "$1"
 	report "$1"
 }
 

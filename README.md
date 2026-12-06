@@ -314,9 +314,11 @@ own Linux client. Both need a one-time sign-in; see
 
 `rip-cd` rips a CD with whipper and files it into `~/Music` with beets,
 including MusicBrainz tags, cover art, synced lyrics (embedded and as `.lrc`
-sidecars through `music-lrc`), genres and the AccurateRip result per track
-(`music-riptag`); `music-sync` copies the library and the rip logs to Proton
-Drive. The drive offset is set once per drive;
+sidecars through `music-lrc`; plain lyrics are timed from the audio with
+`music-lrc-align`, and `music-lrc-check` checks borrowed timing), genres and
+the AccurateRip result per track (`music-riptag`); `music-sync` copies the
+library and the rip logs to Proton Drive. The drive offset is set once per
+drive;
 see [docs/music.md](docs/music.md) and ADR-0034.
 
 The CD collection is also kept in Anytype, which `anytype-cd` and the
