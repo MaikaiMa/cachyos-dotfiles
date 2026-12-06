@@ -1,0 +1,261 @@
+#!/bin/sh
+# Rip an audio CD with whipper and file it into ~/Music/CD with beets
+# (ADR-0034, docs/music.md).
+set -eu
+
+staging=${RIP_CD_STAGING:-$HOME/Music/.rip-staging}
+log_archive=${XDG_STATE_HOME:-$HOME/.local/state}/rip-cd/logs
+config_home=${XDG_CONFIG_HOME:-$HOME/.config}
+whipper_conf=$config_home/whipper/whipper.conf
+genre_dir=$config_home/beets/genres
+musicbrainz=${RIP_CD_MUSICBRAINZ:-https://musicbrainz.org}
+
+usage() {
+	cat <<'EOF'
+Usage: rip-cd [--barcode CODE | --release MBID] [--device DEV] [--no-import]
+       rip-cd --resume [--barcode CODE | --release MBID] [--multi-disc]
+       rip-cd --discard
+
+Rips the CD in the drive to ~/Music/.rip-staging, imports it into ~/Music/CD
+with beets, and removes the staging copy once beets has taken every track.
+
+  --barcode CODE  match the release with this barcode (from the CD case)
+  --release MBID  match this MusicBrainz release ID or URL
+  --device DEV    CD drive to read (default: the first /dev/sr*)
+  --no-import     rip only; import later with --resume
+  --resume        import finished rips still waiting in staging
+  --multi-disc    with --resume: import all staged discs as one album
+  --discard       delete everything in staging
+EOF
+}
+
+die() {
+	printf 'rip-cd: %s\n' "$1" >&2
+	exit 1
+}
+
+require_command() {
+	command -v "$1" >/dev/null 2>&1 || die "$1 is not installed; install $2 (packages/pacman.txt)."
+}
+
+# A rip is finished once whipper has written its log next to the tracks.
+finished_rips() {
+	for dir in "$staging"/*/; do
+		dir=${dir%/}
+		[ -d "$dir" ] || continue
+		set -- "$dir"/*.log
+		[ -e "$1" ] || continue
+		set -- "$dir"/*.flac
+		[ -e "$1" ] || continue
+		printf '%s\n' "$dir"
+	done
+}
+
+has_flac() {
+	[ -n "$(find "$1" -name '*.flac' -print 2>/dev/null | head -n 1)" ]
+}
+
+release_from_input() {
+	case $1 in
+	*/release/*)
+		id=${1##*/release/}
+		printf '%s\n' "${id%%[/?#]*}"
+		;;
+	*) printf '%s\n' "$1" ;;
+	esac
+}
+
+valid_release() {
+	printf '%s\n' "$1" | grep -Eq '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+}
+
+# Prints the MusicBrainz release ID for a barcode; asks when several match.
+release_for_barcode() {
+	barcode=$1
+	require_command curl curl
+	require_command jq jq
+	printf 'Looking up barcode %s on MusicBrainz...\n' "$barcode" >&2
+	response=$(curl --fail --silent --show-error --max-time 30 \
+		--user-agent 'rip-cd/1.0 (personal CD archive; whipper and beets)' \
+		"$musicbrainz/ws/2/release/?query=barcode:$barcode&fmt=json&limit=25") ||
+		die "the MusicBrainz lookup failed; check the network and try again."
+	matches=$(printf '%s\n' "$response" | jq -r '.releases[]? |
+		[.id,
+		 ([."artist-credit"[]? | .name + (.joinphrase // "")] | join("")),
+		 .title,
+		 (.date // "?"),
+		 (.country // "?"),
+		 ([.media[]? | ((.format // "?") + " " + ((."track-count" // 0) | tostring) + " tracks")] | join(" + "))]
+		| @tsv')
+	count=$(printf '%s' "$matches" | grep -c . || true)
+	case $count in
+	0) die "MusicBrainz knows no release with barcode $barcode; see docs/music.md." ;;
+	1)
+		printf '%s\n' "$matches" | cut -f 2-6 | tr '\t' ' ' | sed 's/^/Found: /' >&2
+		printf '%s\n' "$matches" | cut -f 1
+		return 0
+		;;
+	esac
+	printf '%s releases have barcode %s:\n' "$count" "$barcode" >&2
+	printf '%s\n' "$matches" | awk -F '\t' '{ printf "  %d) %s - %s (%s, %s, %s)\n", NR, $2, $3, $4, $5, $6 }' >&2
+	[ -t 0 ] || die "several releases match; pick one with --release."
+	printf 'Which one? [1-%s] ' "$count" >&2
+	IFS= read -r choice || die "no release chosen."
+	case $choice in
+	'' | *[!0-9]*) die "no release chosen." ;;
+	esac
+	[ "$choice" -ge 1 ] && [ "$choice" -le "$count" ] || die "no release chosen."
+	printf '%s\n' "$matches" | sed -n "${choice}p" | cut -f 1
+}
+
+check_beets() {
+	require_command beet beets
+	for file in whitelist.txt canonical.yaml; do
+		[ -f "$genre_dir/$file" ] ||
+			die "$genre_dir/$file is missing; beets' lastgenre needs it. Deploy the dotfiles with chezmoi first."
+	done
+}
+
+check_whipper() {
+	require_command whipper whipper
+	if [ -n "$device" ]; then
+		[ -e "$device" ] || die "$device does not exist; is the CD drive connected?"
+	else
+		for candidate in /dev/sr[0-9]*; do
+			if [ -e "$candidate" ]; then
+				device=$candidate
+				break
+			fi
+		done
+		[ -n "$device" ] || die "no CD drive found (/dev/sr*); connect the USB drive."
+	fi
+	grep -q '^read_offset' "$whipper_conf" 2>/dev/null ||
+		die "the drive's read offset is not set; run 'whipper offset find' once (docs/music.md)."
+}
+
+archive_logs() {
+	mkdir -p "$log_archive"
+	find "$1" -maxdepth 1 -name '*.log' -exec mv -f {} "$log_archive/" \;
+}
+
+import_rips() {
+	rips=$(finished_rips)
+	[ -n "$rips" ] || die "no finished rip in $staging to import."
+	mkdir -p "$HOME/Music"
+	set --
+	[ -z "$release" ] || set -- --search-id "$release"
+	# One rip per line; split on newlines only so beets keeps the terminal.
+	old_ifs=$IFS
+	IFS='
+'
+	set -f
+	if [ "$multi_disc" = true ]; then
+		beet import --move --flat "$@" "$staging" || true
+	else
+		for dir in $rips; do
+			beet import --move "$@" "$dir" || true
+		done
+	fi
+	left=false
+	for dir in $rips; do
+		if has_flac "$dir"; then
+			printf 'rip-cd: beets did not import %s; it stays in staging.\n' "$dir" >&2
+			left=true
+		else
+			archive_logs "$dir"
+			rm -rf -- "$dir"
+		fi
+	done
+	set +f
+	IFS=$old_ifs
+	if [ "$left" = true ]; then
+		printf '%s\n' 'Retry with: rip-cd --resume --barcode CODE (or --release MBID); see docs/music.md.' >&2
+		return 1
+	fi
+	rmdir "$staging" 2>/dev/null || true
+	printf '%s\n' 'Imported into ~/Music/CD. Push it to Proton Drive with: music-sync'
+}
+
+mode=rip
+barcode=
+release=
+device=
+multi_disc=false
+while [ $# -gt 0 ]; do
+	case $1 in
+	--barcode)
+		[ $# -ge 2 ] || die "--barcode needs the barcode."
+		barcode=$(printf '%s' "$2" | tr -d ' -')
+		shift 2
+		;;
+	--release)
+		[ $# -ge 2 ] || die "--release needs a MusicBrainz release ID or URL."
+		release=$(release_from_input "$2")
+		shift 2
+		;;
+	--device)
+		[ $# -ge 2 ] || die "--device needs a device path."
+		device=$2
+		shift 2
+		;;
+	--no-import) mode=rip-only && shift ;;
+	--resume) mode=resume && shift ;;
+	--discard) mode=discard && shift ;;
+	--multi-disc) multi_disc=true && shift ;;
+	-h | --help)
+		usage
+		exit 0
+		;;
+	*)
+		usage >&2
+		exit 2
+		;;
+	esac
+done
+
+[ -z "$barcode" ] || [ -z "$release" ] || die "use --barcode or --release, not both."
+[ "$multi_disc" = false ] || [ "$mode" = resume ] || die "--multi-disc only works with --resume."
+case $barcode in
+'') ;;
+*[!0-9]*) die "a barcode has only digits: $barcode" ;;
+esac
+[ -z "$release" ] || valid_release "$release" || die "not a MusicBrainz release ID: $release"
+
+case $mode in
+discard)
+	rm -rf -- "$staging"
+	printf 'Removed %s.\n' "$staging"
+	exit 0
+	;;
+resume)
+	check_beets
+	[ -z "$barcode" ] || release=$(release_for_barcode "$barcode")
+	import_rips
+	exit
+	;;
+esac
+
+[ "$mode" = rip-only ] || check_beets
+check_whipper
+if [ "$mode" = rip ] && [ -n "$(finished_rips)" ]; then
+	die "a finished rip is still waiting in $staging. Import it with 'rip-cd --resume' or drop it with 'rip-cd --discard'."
+fi
+[ -z "$barcode" ] || release=$(release_for_barcode "$barcode")
+
+mkdir -p "$staging"
+set -- --prompt
+[ -z "$release" ] || set -- --release-id "$release"
+# --unknown: beets does the tagging, so a disc MusicBrainz cannot identify by
+# its table of contents is still ripped and matched afterwards.
+whipper --eject success cd --device "$device" rip --unknown \
+	--output-directory "$staging" \
+	--track-template '%I/%t - %n' \
+	--disc-template '%I/%A - %d' \
+	"$@" ||
+	die "whipper failed; the partial rip stays in $staging and the next rip-cd of this disc continues it."
+
+[ "$mode" = rip ] || {
+	printf 'Ripped to %s. Import it with: rip-cd --resume\n' "$staging"
+	exit 0
+}
+import_rips

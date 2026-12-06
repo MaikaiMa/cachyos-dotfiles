@@ -50,6 +50,10 @@ require_files \
 	chezmoi/dot_config/systemd/user/proton-drive-mount.service \
 	chezmoi/dot_config/systemd/user/proton-drive-login.service \
 	chezmoi/dot_local/bin/executable_proton-drive-login \
+	chezmoi/dot_config/beets/config.yaml \
+	chezmoi/dot_local/bin/executable_rip-cd \
+	chezmoi/dot_local/bin/executable_music-sync \
+	chezmoi/dot_local/bin/executable_music-lrc \
 	chezmoi/dot_config/systemd/user/niri.service.wants/symlink_dms.service \
 	chezmoi/dot_config/systemd/user/niri.service.wants/symlink_app-com.mitchellh.ghostty.service \
 	chezmoi/dot_config/systemd/user/default.target.wants/symlink_wallpaper-favorites.path \
@@ -256,6 +260,7 @@ require_files \
 	docs/adr/ADR-0031-use-proton-pass-for-private-secrets-and-the-ssh-agent.md \
 	docs/adr/ADR-0032-route-links-to-a-private-or-work-browser-with-an-own-url-router.md \
 	docs/adr/ADR-0033-use-the-proton-drive-cli-and-an-rclone-mount-until-the-official-client.md \
+	docs/adr/ADR-0034-rip-cds-with-whipper-and-beets-into-a-local-library-synced-to-proton-drive.md \
 	docs/mail.md \
 	docs/secrets.md \
 	docs/maintenance.md \
@@ -274,6 +279,7 @@ require_files \
 	docs/browsers.md \
 	docs/bookmarks.md \
 	docs/proton-drive.md \
+	docs/music.md \
 	docs/writing.md \
 	dms/look.json \
 	dms/plugin_settings.json \
@@ -315,6 +321,9 @@ require_files \
 	tests/focus-or-spawn.sh \
 	tests/url-router.sh \
 	tests/proton-drive-login.sh \
+	tests/rip-cd.sh \
+	tests/music-sync.sh \
+	tests/music-lrc.sh \
 	tests/setup-greetd.sh \
 	tests/setup-z13-window.sh \
 	tests/sync-z13-window-color.sh \
@@ -461,6 +470,9 @@ tests/fish-docs.sh
 shellcheck chezmoi/dot_local/bin/executable_focus-or-spawn \
 	chezmoi/dot_local/bin/executable_url-router \
 	chezmoi/dot_local/bin/executable_proton-drive-login \
+	chezmoi/dot_local/bin/executable_rip-cd \
+	chezmoi/dot_local/bin/executable_music-sync \
+	chezmoi/dot_local/bin/executable_music-lrc \
 	chezmoi/dot_local/bin/executable_sync-z13-window-color \
 	chezmoi/dot_local/bin/executable_wallpaper-favorites \
 	chezmoi/dot_local/bin/executable_xwayland-scaled \
@@ -479,6 +491,9 @@ shfmt -d scripts/*.sh tests/*.sh \
 	chezmoi/dot_local/bin/executable_focus-or-spawn \
 	chezmoi/dot_local/bin/executable_url-router \
 	chezmoi/dot_local/bin/executable_proton-drive-login \
+	chezmoi/dot_local/bin/executable_rip-cd \
+	chezmoi/dot_local/bin/executable_music-sync \
+	chezmoi/dot_local/bin/executable_music-lrc \
 	chezmoi/dot_local/bin/executable_sync-z13-window-color \
 	chezmoi/dot_local/bin/executable_wallpaper-favorites \
 	chezmoi/dot_local/bin/executable_xwayland-scaled \
@@ -509,6 +524,9 @@ tests/vicinae-settings.sh
 tests/focus-or-spawn.sh
 tests/url-router.sh
 tests/proton-drive-login.sh
+tests/rip-cd.sh
+tests/music-sync.sh
+tests/music-lrc.sh
 tests/setup-greetd.sh
 tests/setup-z13-window.sh
 tests/sync-z13-window-color.sh

@@ -1,0 +1,149 @@
+#!/bin/sh
+# Exercise rip-cd with fake whipper, beet and curl commands.
+set -eu
+
+repo_root=$(
+	CDPATH=
+	export CDPATH
+	cd -- "$(dirname -- "$0")/.."
+	pwd
+)
+helper=$repo_root/chezmoi/dot_local/bin/executable_rip-cd
+test_dir=$(mktemp -d)
+trap 'rm -rf "$test_dir"' EXIT HUP INT TERM
+
+fake_bin=$test_dir/bin
+calls=$test_dir/calls
+home=$test_dir/home
+staging=$home/Music/.rip-staging
+device=$test_dir/sr0
+mkdir -p "$fake_bin"
+
+fail() {
+	printf '%s\n' "$1" >&2
+	exit 1
+}
+
+fake() {
+	name=$1
+	shift
+	printf '%s\n' '#!/bin/sh' "$@" >"$fake_bin/$name"
+	chmod +x "$fake_bin/$name"
+}
+
+# The test doubles expand their arguments when they run, not here.
+# shellcheck disable=SC2016
+{
+	fake whipper \
+		'printf "whipper %s\n" "$*" >>"$CALLS"' \
+		'[ "${WHIPPER_STATUS:-0}" -eq 0 ] || exit "$WHIPPER_STATUS"' \
+		'mkdir -p "$RIP_CD_STAGING/DiscId1-"' \
+		': >"$RIP_CD_STAGING/DiscId1-/01 - One.flac"' \
+		': >"$RIP_CD_STAGING/DiscId1-/Artist - Album.log"'
+	fake beet \
+		'printf "beet %s\n" "$*" >>"$CALLS"' \
+		'[ "${BEET_KEEPS:-no}" = yes ] && exit 0' \
+		'for arg; do last=$arg; done' \
+		'find "$last" -name "*.flac" -delete'
+	fake curl \
+		'printf "curl %s\n" "$*" >>"$CALLS"' \
+		'printf "%s\n" "$CURL_BODY"'
+}
+
+reset_home() {
+	rm -rf "$home" "$calls"
+	mkdir -p "$home/.config/whipper" "$home/.config/beets/genres"
+	printf '%s\n' '[drive:x]' 'read_offset = 6' >"$home/.config/whipper/whipper.conf"
+	: >"$home/.config/beets/genres/whitelist.txt"
+	: >"$home/.config/beets/genres/canonical.yaml"
+	: >"$device"
+	: >"$calls"
+}
+
+run_helper() {
+	HOME=$home XDG_CONFIG_HOME=$home/.config XDG_STATE_HOME=$home/.local/state \
+		RIP_CD_STAGING=$staging PATH=$fake_bin:$PATH CALLS=$calls \
+		sh "$helper" "$@"
+}
+
+one_release='{"releases":[{"id":"11111111-2222-3333-4444-555555555555","title":"Album","date":"2001","country":"NL","artist-credit":[{"name":"Artist"}],"media":[{"format":"CD","track-count":12}]}]}'
+two_releases='{"releases":[{"id":"11111111-2222-3333-4444-555555555555","title":"Album"},{"id":"66666666-2222-3333-4444-555555555555","title":"Album"}]}'
+
+reset_home
+run_helper --device "$device" </dev/null >/dev/null
+grep -q "^whipper --eject success cd --device $device rip --unknown --output-directory $staging --track-template %I/%t - %n --disc-template %I/%A - %d --prompt$" "$calls" ||
+	fail 'rip-cd must rip into staging with the disc ID templates and let whipper prompt.'
+grep -q "^beet import --move $staging/DiscId1-$" "$calls" || fail 'rip-cd must move the rip into the library.'
+[ ! -e "$staging" ] || fail 'A fully imported rip must leave no staging folder.'
+[ -f "$home/.local/state/rip-cd/logs/Artist - Album.log" ] || fail 'The whipper log must be archived.'
+
+reset_home
+BEET_KEEPS=yes run_helper --device "$device" </dev/null >/dev/null 2>&1 &&
+	fail 'A rip that beets did not import must fail.'
+[ -f "$staging/DiscId1-/01 - One.flac" ] || fail 'A rip that beets did not import must stay in staging.'
+: >"$calls"
+run_helper --device "$device" </dev/null >/dev/null 2>&1 &&
+	fail 'A finished rip in staging must block the next rip.'
+! grep -q '^whipper' "$calls" || fail 'A blocked rip must not start whipper.'
+run_helper --resume </dev/null >/dev/null
+grep -q "^beet import --move $staging/DiscId1-$" "$calls" || fail '--resume must import the waiting rip.'
+[ ! -e "$staging" ] || fail '--resume must clean staging after the import.'
+
+reset_home
+run_helper --device "$device" --no-import </dev/null >/dev/null
+! grep -q '^beet' "$calls" || fail '--no-import must not run beets.'
+mkdir -p "$staging/DiscId2-"
+: >"$staging/DiscId2-/01 - Two.flac"
+: >"$staging/DiscId2-/Artist - Album (disc 2).log"
+run_helper --resume --multi-disc </dev/null >/dev/null
+grep -q "^beet import --move --flat $staging$" "$calls" || fail '--multi-disc must import staging as one album.'
+run_helper --discard >/dev/null
+[ ! -e "$staging" ] || fail '--discard must remove staging.'
+
+reset_home
+CURL_BODY=$one_release run_helper --device "$device" --barcode '8 712345 678901' </dev/null >/dev/null 2>&1
+grep -q 'curl .*query=barcode:8712345678901&fmt=json' "$calls" || fail '--barcode must query MusicBrainz without spaces.'
+grep -q 'rip --unknown .* --release-id 11111111-2222-3333-4444-555555555555$' "$calls" ||
+	fail '--barcode must pass the release to whipper.'
+grep -q '^beet import --move --search-id 11111111-2222-3333-4444-555555555555 ' "$calls" ||
+	fail '--barcode must pass the release to beets.'
+
+reset_home
+CURL_BODY=$two_releases run_helper --device "$device" --barcode 8712345678901 </dev/null >/dev/null 2>&1 &&
+	fail 'Several releases for one barcode must need a choice.'
+! grep -q '^whipper' "$calls" || fail 'An unresolved barcode must not start whipper.'
+
+reset_home
+run_helper --device "$device" --release https://musicbrainz.org/release/11111111-2222-3333-4444-555555555555 </dev/null >/dev/null
+grep -q -- '--release-id 11111111-2222-3333-4444-555555555555$' "$calls" || fail '--release must accept a MusicBrainz URL.'
+
+reset_home
+run_helper --release not-an-id </dev/null >/dev/null 2>&1 && fail 'An invalid release ID must fail.'
+run_helper --barcode 12ab </dev/null >/dev/null 2>&1 && fail 'A barcode with letters must fail.'
+
+reset_home
+WHIPPER_STATUS=1 run_helper --device "$device" </dev/null >/dev/null 2>&1 && fail 'A failed rip must fail.'
+! grep -q '^beet' "$calls" || fail 'A failed rip must not be imported.'
+
+reset_home
+run_helper --device "$test_dir/missing" </dev/null 2>"$test_dir/err" >/dev/null && fail 'A missing drive must fail.'
+grep -q 'is the CD drive connected' "$test_dir/err" || fail 'A missing drive must say so.'
+
+reset_home
+: >"$home/.config/whipper/whipper.conf"
+run_helper --device "$device" </dev/null 2>"$test_dir/err" >/dev/null && fail 'A missing offset must fail.'
+grep -q 'whipper offset find' "$test_dir/err" || fail 'A missing offset must point to whipper offset find.'
+
+reset_home
+rm "$home/.config/beets/genres/canonical.yaml"
+run_helper --device "$device" </dev/null 2>"$test_dir/err" >/dev/null && fail 'A missing genre tree must fail.'
+grep -q 'canonical.yaml is missing' "$test_dir/err" || fail 'A missing genre tree must name the file.'
+
+reset_home
+rm "$fake_bin/whipper"
+run_helper --device "$device" </dev/null 2>"$test_dir/err" >/dev/null && fail 'A missing whipper must fail.'
+grep -q 'whipper is not installed' "$test_dir/err" || fail 'A missing whipper must say so.'
+
+run_helper --bogus >/dev/null 2>&1 && fail 'An unknown option must fail.'
+
+printf '%s\n' 'rip-cd tests passed.'

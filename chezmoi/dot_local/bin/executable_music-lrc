@@ -1,0 +1,144 @@
+#!/bin/sh
+# Export the lyrics embedded in FLAC files to sidecars next to each track, for
+# players that only read sidecars (ADR-0034, docs/music.md): synced lyrics to
+# "<track>.lrc", plain lyrics to "<track>.txt". beets runs this from its hook
+# plugin; it also works on any folder.
+set -eu
+
+self=$0
+library=${MUSIC_LRC_LIBRARY:-$HOME/Music/CD}
+
+usage() {
+	cat <<'EOF'
+Usage: music-lrc [--force] [FOLDER | FILE.flac]...
+       music-lrc --follow move|copy OLD NEW
+
+Writes the embedded LYRICS tag of each FLAC (default folder: ~/Music/CD) to a
+sidecar with the track's name: .lrc for synced lyrics, .txt for plain ones.
+A sidecar that is newer than its track and differs is kept, unless --force.
+
+  --force   replace differing sidecars even when they are newer
+  --follow  move or copy the sidecars of track OLD along to track NEW
+EOF
+}
+
+die() {
+	printf 'music-lrc: %s\n' "$1" >&2
+	exit 1
+}
+
+newer_than() {
+	[ -n "$(find "$1" -prune -newer "$2" -print)" ]
+}
+
+# Replaces target with content unless it already matches or is a newer edit.
+write_sidecar() {
+	target=$1
+	track=$2
+	content=$3
+	scratch=${target%/*}/.music-lrc.$$
+	printf '%s\n' "$content" >"$scratch"
+	if [ -f "$target" ] && cmp -s "$scratch" "$target"; then
+		rm -f "$scratch"
+		return 0
+	fi
+	if [ -f "$target" ] && [ "$force" = false ] && newer_than "$target" "$track"; then
+		rm -f "$scratch"
+		printf 'music-lrc: kept %s; it is newer than its track (use --force to replace it).\n' "$target" >&2
+		return 0
+	fi
+	mv -f "$scratch" "$target"
+	printf 'wrote %s\n' "$target"
+}
+
+export_track() {
+	track=$1
+	lyrics=$(metaflac --show-tag=LYRICS "$track") || {
+		printf 'music-lrc: cannot read %s\n' "$track" >&2
+		return 1
+	}
+	lyrics=${lyrics#*=}
+	[ -n "$lyrics" ] || return 0
+	if printf '%s\n' "$lyrics" | grep -Eq '^\[[0-9]+:[0-9]{2}([.:][0-9]+)?\]'; then
+		write_sidecar "${track%.*}.lrc" "$track" "$lyrics"
+	else
+		write_sidecar "${track%.*}.txt" "$track" "$lyrics"
+	fi
+}
+
+follow() {
+	action=$1
+	old=${2%.*}
+	new=${3%.*}
+	[ "$old" != "$new" ] || return 0
+	for extension in lrc txt; do
+		[ -f "$old.$extension" ] || continue
+		if [ -e "$new.$extension" ] && ! cmp -s "$old.$extension" "$new.$extension"; then
+			printf 'music-lrc: kept %s; %s differs from it.\n' "$new.$extension" "$old.$extension" >&2
+			continue
+		fi
+		case $action in
+		move) mv -f "$old.$extension" "$new.$extension" ;;
+		copy) cp -p "$old.$extension" "$new.$extension" ;;
+		esac
+	done
+}
+
+force=false
+case ${1-} in
+-h | --help)
+	usage
+	exit 0
+	;;
+--follow)
+	[ $# -eq 4 ] || {
+		usage >&2
+		exit 2
+	}
+	case $2 in
+	move | copy) ;;
+	*) die "--follow takes move or copy, not $2." ;;
+	esac
+	follow "$2" "$3" "$4"
+	exit 0
+	;;
+--force)
+	force=true
+	shift
+	;;
+esac
+
+if [ "${1-}" = --track ]; then
+	shift
+	status=0
+	for track; do
+		export_track "$track" || status=1
+	done
+	exit "$status"
+fi
+
+command -v metaflac >/dev/null 2>&1 || die "metaflac is not installed; install flac (packages/pacman.txt)."
+[ $# -gt 0 ] || set -- "$library"
+status=0
+for target; do
+	case $target in
+	-*)
+		usage >&2
+		exit 2
+		;;
+	esac
+	if [ -d "$target" ]; then
+		# -exec keeps names with spaces, quotes and newlines intact.
+		if [ "$force" = true ]; then
+			find "$target" -type f -name '*.flac' -exec sh "$self" --force --track {} + || status=1
+		else
+			find "$target" -type f -name '*.flac' -exec sh "$self" --track {} + || status=1
+		fi
+	elif [ -f "$target" ]; then
+		export_track "$target" || status=1
+	else
+		printf 'music-lrc: %s does not exist.\n' "$target" >&2
+		status=1
+	fi
+done
+exit "$status"

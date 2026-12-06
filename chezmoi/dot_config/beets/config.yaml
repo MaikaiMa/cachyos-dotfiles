@@ -1,0 +1,70 @@
+# beets 2.14: tags and files ripped CDs into ~/Music/CD (ADR-0034, docs/music.md).
+# The library database stays in the default ~/.config/beets/library.db.
+directory: ~/Music/CD
+
+plugins:
+  - musicbrainz
+  - fetchart
+  - embedart
+  - lyrics
+  - lastgenre
+  - replaygain
+  - hook
+
+import:
+  write: yes
+  copy: yes
+  # rip-cd passes --move for its staging folder; other imports copy.
+  move: no
+  log: ~/Music/.beets-import.log
+
+# Matches the existing collection: Artist/Album (Year)/NN - Title.flac.
+paths:
+  default: $albumartist/$album%aunique{} ($year)/$track - $title
+  comp: $albumartist/$album%aunique{} ($year)/$track - $title
+  singleton: $artist/Singles/$title
+
+art_filename: cover
+
+fetchart:
+  auto: yes
+  # Existing albums carry WebP covers; new ones get JPEG in the folder and the files.
+  cover_format: JPEG
+  maxwidth: 1500
+  quality: 90
+  sources: filesystem coverart itunes amazon albumart
+
+embedart:
+  auto: yes
+  remove_art_file: no
+
+lyrics:
+  auto: yes
+  synced: yes
+  sources: [lrclib]
+
+# The genre vocabulary comes from the genre work in ~/.config/beets/genres/.
+lastgenre:
+  auto: yes
+  source: album
+  count: 3
+  whitelist: ~/.config/beets/genres/whitelist.txt
+  canonical: ~/.config/beets/genres/canonical.yaml
+  prefer_specific: no
+  force: no
+
+replaygain:
+  auto: yes
+  backend: metaflac
+
+# beets embeds lyrics but writes no sidecars; music-lrc exports them next to
+# each track and keeps them with the track when beets moves or copies it. The
+# hook runs without a shell, so names with spaces or quotes stay intact.
+hook:
+  hooks:
+    - event: after_write
+      command: music-lrc --track {path}
+    - event: item_moved
+      command: music-lrc --follow move {source} {destination}
+    - event: item_copied
+      command: music-lrc --follow copy {source} {destination}

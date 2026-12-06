@@ -1,0 +1,90 @@
+#!/bin/sh
+# Push the local music library to Proton Drive (ADR-0034, docs/music.md).
+# Copies by default and never deletes on Drive; --mirror deletes only after a
+# dry run and a typed confirmation, into a dated backup folder.
+set -eu
+
+source_dir=${MUSIC_SYNC_SOURCE:-$HOME/Music/CD}
+remote=${MUSIC_SYNC_REMOTE:-proton:Music/CD}
+backup_root=${MUSIC_SYNC_BACKUP:-proton:Music/.deleted}
+
+usage() {
+	cat <<'EOF'
+Usage: music-sync [--dry-run]
+       music-sync --mirror
+
+Copies new and changed files from ~/Music/CD to proton:Music/CD. Nothing on
+Proton Drive is deleted.
+
+  --dry-run  show what would be copied, change nothing
+  --mirror   also delete files on Drive that are gone locally, after a dry
+             run and confirmation; deleted files move to proton:Music/.deleted
+EOF
+}
+
+die() {
+	printf 'music-sync: %s\n' "$1" >&2
+	exit 1
+}
+
+mode=copy
+case ${1-} in
+'') ;;
+--dry-run) mode=dry-run ;;
+--mirror) mode=mirror ;;
+-h | --help)
+	usage
+	exit 0
+	;;
+*)
+	usage >&2
+	exit 2
+	;;
+esac
+[ $# -le 1 ] || {
+	usage >&2
+	exit 2
+}
+
+for tool in rclone jq; do
+	command -v "$tool" >/dev/null 2>&1 || die "$tool is not installed (packages/pacman.txt)."
+done
+[ -d "$source_dir" ] || die "$source_dir does not exist; rip a CD first."
+remote_name=${remote%%:*}
+rclone listremotes 2>/dev/null | grep -qx "$remote_name:" ||
+	die "the rclone remote '$remote_name' is not configured; see docs/proton-drive.md."
+
+# Proton Drive keeps no modification times, and a tag edit inside FLAC padding
+# keeps the size, so compare SHA-1 checksums.
+set -- --checksum --exclude '.*' --exclude '.*/**' --progress
+
+case $mode in
+copy)
+	rclone copy "$@" "$source_dir" "$remote"
+	;;
+dry-run)
+	rclone copy "$@" --dry-run "$source_dir" "$remote"
+	;;
+mirror)
+	[ -t 0 ] || die "--mirror asks for confirmation and needs a terminal."
+	plan=$(rclone sync --checksum --exclude '.*' --exclude '.*/**' --dry-run \
+		--use-json-log --log-level NOTICE "$source_dir" "$remote" 2>&1) ||
+		die "the dry run failed:
+$plan"
+	doomed=$(printf '%s\n' "$plan" |
+		jq -R -r 'fromjson? | select(.skipped == "delete") | .object')
+	deletions=$(printf '%s' "$doomed" | grep -c . || true)
+	[ -z "$doomed" ] || printf '%s\n' "$doomed" | sed 's/^/  delete /'
+	if [ "$deletions" -eq 0 ]; then
+		printf '%s\n' 'Nothing to delete on Proton Drive; copying.'
+		rclone copy "$@" "$source_dir" "$remote"
+		exit 0
+	fi
+	backup=$backup_root/$(date +%Y-%m-%d-%H%M%S)
+	printf '%s files on Proton Drive would be moved to %s.\n' "$deletions" "$backup"
+	printf '%s' 'Type "delete" to continue: '
+	IFS= read -r answer || answer=
+	[ "$answer" = delete ] || die "cancelled; nothing changed."
+	rclone sync "$@" --backup-dir "$backup" "$source_dir" "$remote"
+	;;
+esac
