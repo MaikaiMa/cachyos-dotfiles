@@ -34,7 +34,10 @@ managed helper `rip-cd`:
   verification, FLAC output, and a MusicBrainz disc-ID lookup that already
   writes the release ID into the files.
 - **beets** tags and files the result: the `musicbrainz` autotagger,
-  `fetchart` and `embedart` for a JPEG cover in the folder and in the files,
+  `fetchart` and `embedart` for a JPEG cover embedded in the files (Amended
+  2026-12-06: Apple Music before the Cover Art Archive, whose images are
+  often sleeve scans, and no `cover.jpg` in the folder; `rip-cd --cover`
+  replaces a cover),
   `lyrics` for synced lyrics from LRCLIB embedded in the files, and
   `replaygain` with the `metaflac` backend. A second lyrics pass on lrcmux
   fills in synced lyrics where LRCLIB only had plain text.

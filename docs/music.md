@@ -10,7 +10,7 @@ for why.
 
 | Piece | Where |
 | --- | --- |
-| Library | `~/Music/Artist/Album (Year)/NN - Title.flac`, with `cover.jpg` |
+| Library | `~/Music/Artist/Album (Year)/NN - Title.flac`, cover embedded |
 | beets configuration | `chezmoi/dot_config/beets/config.yaml` |
 | Genre whitelist and tree | `~/.config/beets/genres/` (see [Genres](#genres)) |
 | beets database | `~/.config/beets/library.db`, machine-local |
@@ -18,8 +18,8 @@ for why.
 | whipper rip logs | `~/.local/state/rip-cd/logs/`, copied to `proton:Music/.riplogs` |
 | beets import log | `~/Music/.beets-import.log` |
 
-Each imported album gets MusicBrainz tags, a JPEG cover in the folder and in
-the files, synced lyrics embedded in the files and written next to each
+Each imported album gets MusicBrainz tags, a JPEG cover inside the files (see
+[Covers](#covers)), synced lyrics embedded in the files and written next to each
 track as a sidecar (see [Lyrics sidecars](#lyrics-sidecars)), up to three
 genres you confirm (see [Genres](#genres)), its rip status (see
 [Rip status](#rip-status)), and ReplayGain tags.
@@ -74,7 +74,8 @@ present, that its offset is set, and that the genre files exist. Then it:
    lyrics from LRCLIB: beets stops at the first source with any lyrics, so a
    plain LRCLIB entry would otherwise hide a synced one elsewhere;
 7. prints a short report per album: folder, release (country, label,
-   catalogue number, barcode), rip status, genres, lyrics and cover.
+   catalogue number, barcode), rip status, genres, lyrics and the cover:
+   its size, its source and, with `chafa` in Ghostty, the image itself.
 
 Show that report again for the last imported album:
 
@@ -154,6 +155,35 @@ later `rip-cd --resume --barcode`.
 A disc that MusicBrainz does not know at all is still ripped, without tags;
 add the release to MusicBrainz first, or tag it by hand with `U` (use as-is)
 and `beet modify`.
+
+## Covers
+
+beets takes the cover from Apple Music first, then the Cover Art Archive,
+Amazon and AlbumArt.org. Apple serves the label's master artwork; the
+Cover Art Archive often holds scans of the sleeve with faded colours. The
+cover is scaled to at most 1500 px, saved as JPEG at quality 90 (about
+400-600 KB) and embedded in every track; no image file stays in the folder.
+Apple delivers 1200 px through beets: its highest-resolution address,
+which beets' `high_resolution` option uses, answers with an error.
+
+The report shows each cover. When it is wrong or poor, replace it on the
+last imported album with an image file or URL; it is scaled and converted
+the same way, WebP and PNG included:
+
+```fish
+rip-cd --cover ~/Downloads/front.png
+```
+
+or fetch it again from the sources above, or replace it on another album:
+
+```fish
+rip-cd --cover auto 'albumartist:Blood Red Shoes'
+```
+
+For a larger Apple cover, open the album on music.apple.com, copy the
+image address of the artwork and replace the size at its end, such as
+`600x600bb.webp`, with `3000x3000bb.jpg`; Apple serves the original up to
+that size.
 
 ## Checking plain lyrics with Claude
 

@@ -43,6 +43,7 @@ fake() {
 	fake beet \
 		'printf "beet %s\n" "$*" >>"$CALLS"' \
 		'[ "$1" = ls ] && { [ -z "${BEET_LS-}" ] || printf "%s\n" "$BEET_LS"; exit 0; }' \
+		'[ "$1" = import ] || exit 0' \
 		'[ "${BEET_KEEPS:-no}" = yes ] && exit 0' \
 		'for arg; do last=$arg; done' \
 		'find "$last" -name "*.flac" -delete'
@@ -50,7 +51,13 @@ fake() {
 		'printf "music-riptag %s\n" "$*" >>"$CALLS"'
 	fake music-genre \
 		'printf "music-genre %s\n" "$*" >>"$CALLS"'
-	fake metaflac 'exit 0'
+	fake metaflac \
+		'for arg; do case $arg in --export-picture-to=*) [ "${FAKE_COVER:-no}" = no ] || head -c 2048 /dev/zero >"${arg#*=}" ;; esac; done'
+	fake magick \
+		'printf "magick %s\n" "$*" >>"$CALLS"' \
+		'[ "$1" = identify ] && { printf "1500x1500\n"; exit 0; }' \
+		'for arg; do last=$arg; done' \
+		': >"$last"'
 	fake curl \
 		'printf "curl %s\n" "$*" >>"$CALLS"' \
 		'printf "%s\n" "$CURL_BODY"'
@@ -172,6 +179,33 @@ grep -q '^  Release  NL · Label · CAT1 · barcode 123$' "$test_dir/out" || fai
 grep -q '^  Genres   Rock; Indie Rock$' "$test_dir/out" || fail '--report must show the genres.'
 BEET_LS="Artist - Album (2001)	$home/Album	NL	Label	CAT1	123	Rock" run_helper --report >/dev/null
 grep -q "^beet ls -a -f \\\$id added-\$" "$calls" || fail '--report without a query must find the last album.'
+
+grep -q '^  Cover    missing; set one with: rip-cd --cover FILE|URL|auto$' "$test_dir/out" ||
+	fail '--report must say when an album has no cover.'
+: >"$home/Album/01 - One.flac"
+FAKE_COVER=yes BEET_LS="Artist - Album (2001)	$home/Album	NL	Label	CAT1	123	Rock	itunes" \
+	run_helper --report 'albumartist:Artist' >"$test_dir/out"
+grep -q '^  Cover    1500×1500 · 2 KB · Apple Music$' "$test_dir/out" ||
+	fail '--report must show the embedded cover with its size and source.'
+
+reset_home
+run_helper --cover >/dev/null 2>&1 && fail '--cover without a source must fail.'
+mkdir -p "$home/Album"
+BEET_LS="$home/Album" run_helper --cover "$test_dir/missing.jpg" album:X >/dev/null 2>&1 &&
+	fail '--cover with a missing file must fail.'
+: >"$test_dir/new.webp"
+BEET_LS="$home/Album" run_helper --cover "$test_dir/new.webp" album:X >/dev/null 2>&1
+grep -q "^magick $test_dir/new.webp\[0\] -auto-orient -strip -resize 1500x1500> -quality 90 .*/cover.jpg$" "$calls" ||
+	fail '--cover must scale the image to a 1500 px JPEG.'
+[ -f "$home/Album/cover.jpg" ] || fail '--cover must put the cover where beets embeds it from.'
+grep -q "^beet modify -y -a album:X artpath=$home/Album/cover.jpg art_source=manual$" "$calls" ||
+	fail '--cover must point beets at the new cover.'
+grep -q '^beet embedart -y album:X$' "$calls" || fail '--cover must embed the new cover.'
+BEET_LS="$home/Album" run_helper --cover auto album:X >/dev/null 2>&1 &&
+	fail '--cover auto must fail when nothing is found online.'
+grep -q '^beet fetchart -f album:X$' "$calls" || fail '--cover auto must fetch the cover again.'
+BEET_LS="one
+two" run_helper --cover auto album:X >/dev/null 2>&1 && fail '--cover must refuse more than one album.'
 
 run_helper --bogus >/dev/null 2>&1 && fail 'An unknown option must fail.'
 

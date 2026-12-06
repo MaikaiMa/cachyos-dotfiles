@@ -372,11 +372,11 @@ MusicBrainz plugin's own `genres` option stays off).
    import is also
    where the track count questions are answered; re-rip Yellowcard's track
    06 with `rip-cd`.
-7. **Covers.** With MusicBrainz IDs in place, fetch art from the Cover Art
-   Archive as `cover.jpg`, also for the five albums without one, and embed it
-   as JPEG, which replaces the WebP images. Fetch with the filesystem source
-   off for this pass, or beets will reuse the small existing images. Remove
-   the old `Artist - Album.jpg` files once every album has a `cover.jpg`.
+7. **Covers.** With MusicBrainz IDs in place, fetch art again
+   (`rip-cd --cover auto QUERY`, Apple Music first) and embed it as JPEG,
+   also for the five albums without one, which replaces the WebP images.
+   Remove the old `Artist - Album.jpg` files first, or beets' filesystem
+   source reuses them. Covers live only inside the files.
 8. **Lyric gaps.** Let the lyrics plugin (LRCLIB, synced) try the 56 tracks
    without lyrics and the 25 plain-text ones, album by album. Instrumentals
    stay empty.

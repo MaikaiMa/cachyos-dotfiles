@@ -16,6 +16,7 @@ Usage: rip-cd [--barcode CODE | --release MBID] [--device DEV] [--no-import]
        rip-cd --resume [--barcode CODE | --release MBID] [--multi-disc]
        rip-cd --discard
        rip-cd --report [QUERY]
+       rip-cd --cover FILE|URL|auto [QUERY]
 
 Rips the CD in the drive to ~/Music/.rip-staging, imports it into ~/Music
 with beets, and removes the staging copy once beets has taken every track.
@@ -29,6 +30,9 @@ with beets, and removes the staging copy once beets has taken every track.
   --discard       delete everything in staging
   --report        show the summary of the last imported album, or of the
                   albums matching a beets QUERY
+  --cover SOURCE  replace the cover of the last imported album, or of the
+                  one album matching QUERY, with an image file or URL
+                  (scaled to 1500 px JPEG), or "auto" to fetch it again
 EOF
 }
 
@@ -223,11 +227,50 @@ count_matching() {
 	find "$1" -maxdepth 1 -name "$2" | grep -c . || true
 }
 
+cover_source_name() {
+	case $1 in
+	itunes) printf 'Apple Music' ;;
+	coverart) printf 'Cover Art Archive' ;;
+	amazon) printf 'Amazon' ;;
+	albumart) printf 'AlbumArt.org' ;;
+	filesystem) printf 'the rip folder' ;;
+	manual) printf 'set by hand' ;;
+	*) printf '%s' "$1" ;;
+	esac
+}
+
+# The cover lives only inside the tracks: show its size and source, and the
+# image itself when the terminal can draw it (chafa; Ghostty speaks the kitty
+# graphics protocol).
+show_cover() {
+	first=$(find "$1" -maxdepth 1 -name '*.flac' | sort | head -n 1)
+	image=$(mktemp)
+	if [ -n "$first" ] && metaflac --export-picture-to="$image" "$first" 2>/dev/null && [ -s "$image" ]; then
+		facts=$(
+			command -v magick >/dev/null 2>&1 &&
+				magick identify -format '%wx%h\n' "$image" 2>/dev/null | head -n 1 | sed 's/x/×/'
+			printf '%s KB\n' "$((($(wc -c <"$image") + 512) / 1024))"
+			[ -z "$2" ] || cover_source_name "$2"
+		)
+		printf '  Cover    %s\n' "$(printf '%s\n' "$facts" | grep . | paste -sd '|' | sed 's/|/ · /g')"
+		if [ -t 1 ] && command -v chafa >/dev/null 2>&1; then
+			case ${TERM_PROGRAM-}:${TERM-} in
+			ghostty:* | *:xterm-ghostty | *:xterm-kitty) set -- --format kitty ;;
+			*) set -- ;;
+			esac
+			chafa "$@" --size 40x20 "$image" </dev/null || true
+		fi
+	else
+		printf '  Cover    missing; set one with: rip-cd --cover FILE|URL|auto\n'
+	fi
+	rm -f -- "$image"
+}
+
 # One block per imported album: where it went and what it got.
 report() {
 	tab=$(printf '\t')
-	beet ls -a -f "\$albumartist - \$album (\$year)$tab\$path$tab\$country$tab\$label$tab\$catalognum$tab\$barcode$tab\$genres" "$1" |
-		while IFS="$tab" read -r title path country label catalog barcode genres; do
+	beet ls -a -f "\$albumartist - \$album (\$year)$tab\$path$tab\$country$tab\$label$tab\$catalognum$tab\$barcode$tab\$genres$tab%ifdef{art_source,\$art_source}" "$1" |
+		while IFS="$tab" read -r title path country label catalog barcode genres art_source; do
 			tracks=$(count_matching "$path" '*.flac')
 			synced=$(count_matching "$path" '*.lrc')
 			plain=$(count_matching "$path" '*.txt')
@@ -244,8 +287,50 @@ report() {
 				"$([ -z "$confidence" ] || printf ' · AccurateRip confidence %s' "$confidence")"
 			printf '  Genres   %s\n' "${genres:-none}"
 			printf '  Lyrics   %s synced, %s plain, %s none\n' "$synced" "$plain" "$((tracks - synced - plain))"
-			printf '  Cover    %s\n' "$([ -f "$path/cover.jpg" ] && printf cover.jpg || printf missing)"
+			show_cover "$path" "$art_source"
 		done
+}
+
+# Replaces the embedded cover of one album. beets embeds whatever artpath
+# points to and, with remove_art_file, deletes that file afterwards.
+set_cover() {
+	query=$1
+	source=$2
+	matches=$(beet ls -a "$query" | grep -c . || true)
+	[ "$matches" -eq 1 ] || die "--cover needs exactly one album; $query matches $matches."
+	path=$(beet ls -a -f "\$path" "$query")
+	case $source in
+	auto)
+		old=$(beet ls -a -f "\$artpath" "$query")
+		[ ! -f "$old" ] || rm -f -- "$old"
+		# embedart picks a fetched cover up by itself and removes the file.
+		beet fetchart -f "$query" 2>&1 | grep -q 'found album art' ||
+			die "no cover found online; give an image file or URL instead."
+		;;
+	*)
+		require_command magick imagemagick
+		work=$(mktemp -d)
+		case $source in
+		http://* | https://*)
+			require_command curl curl
+			curl --fail --location --silent --show-error --max-time 60 -o "$work/download" "$source" ||
+				{ rm -rf -- "$work" && die "could not download $source"; }
+			image=$work/download
+			;;
+		*)
+			[ -f "$source" ] || { rm -rf -- "$work" && die "no such image: $source"; }
+			image=$source
+			;;
+		esac
+		magick "${image}[0]" -auto-orient -strip -resize '1500x1500>' -quality 90 "$work/cover.jpg" ||
+			{ rm -rf -- "$work" && die "not an image: $source"; }
+		mv -f -- "$work/cover.jpg" "$path/cover.jpg"
+		rm -rf -- "$work"
+		beet modify -y -a "$query" "artpath=$path/cover.jpg" art_source=manual >/dev/null
+		;;
+	esac
+	[ -z "$(beet ls -a -f "\$artpath" "$query")" ] || beet embedart -y "$query" >/dev/null 2>&1
+	report "$query"
 }
 
 after_import() {
@@ -262,6 +347,7 @@ release=
 device=
 multi_disc=false
 report_query=
+cover_source=
 while [ $# -gt 0 ]; do
 	case $1 in
 	--barcode)
@@ -282,8 +368,15 @@ while [ $# -gt 0 ]; do
 	--no-import) mode=rip-only && shift ;;
 	--resume) mode=resume && shift ;;
 	--discard) mode=discard && shift ;;
-	--report)
-		mode=report
+	--report | --cover)
+		if [ "$1" = --cover ]; then
+			[ $# -ge 2 ] || die "--cover needs an image file, a URL or auto."
+			cover_source=$2
+			mode=cover
+			shift
+		else
+			mode=report
+		fi
 		shift
 		if [ $# -gt 0 ]; then
 			case $1 in
@@ -316,7 +409,7 @@ esac
 [ -z "$release" ] || valid_release "$release" || die "not a MusicBrainz release ID: $release"
 
 case $mode in
-report)
+report | cover)
 	require_command beet beets
 	require_command metaflac flac
 	if [ -z "$report_query" ]; then
@@ -325,7 +418,11 @@ report)
 		report_query=id:$last
 	fi
 	[ -n "$(beet ls -a "$report_query")" ] || die "no album matches: $report_query"
-	report "$report_query"
+	if [ "$mode" = cover ]; then
+		set_cover "$report_query" "$cover_source"
+	else
+		report "$report_query"
+	fi
 	exit 0
 	;;
 discard)
