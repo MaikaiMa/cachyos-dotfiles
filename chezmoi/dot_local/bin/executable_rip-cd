@@ -291,8 +291,12 @@ show_cover() {
 # One block per imported album: where it went and what it got.
 report() {
 	tab=$(printf '\t')
+	# A tab is whitespace to read, so an empty field (a release without a
+	# country) would shift the rest; the unit separator keeps every field.
+	unit=$(printf '\037')
 	beet ls -a -f "\$albumartist - \$album (\$year)$tab\$path$tab\$country$tab\$label$tab\$catalognum$tab\$barcode$tab\$genres$tab%ifdef{art_source,\$art_source}" "$1" |
-		while IFS="$tab" read -r title path country label catalog barcode genres art_source; do
+		tr '\t' '\037' |
+		while IFS="$unit" read -r title path country label catalog barcode genres art_source; do
 			tracks=$(count_matching "$path" '*.flac')
 			synced=$(count_matching "$path" '*.lrc')
 			plain=$(count_matching "$path" '*.txt')
