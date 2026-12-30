@@ -54,8 +54,6 @@ printf '%s\n' '#!/bin/sh' 'printf "sudo %s\n" "$*" >> "$GREETD_SETUP_CALLS"' 'ex
 printf '%s\n' '#!/bin/sh' 'if [ "$1" = -Q ]; then' '	test -e "$GREETD_TEST_MARKER"' '	exit' 'fi' \
 	'printf "pacman %s\n" "$*" >> "$GREETD_SETUP_CALLS"' >"$fake_bin/pacman"
 # shellcheck disable=SC2016
-printf '%s\n' '#!/bin/sh' 'printf "paru %s\n" "$*" >> "$GREETD_SETUP_CALLS"' >"$fake_bin/paru"
-# shellcheck disable=SC2016
 printf '%s\n' '#!/bin/sh' 'printf "dms-greeter %s\n" "$*" >> "$GREETD_SETUP_CALLS"' >"$fake_bin/dms-greeter"
 # shellcheck disable=SC2016
 printf '%s\n' '#!/bin/sh' 'unit_state="$GREETD_TEST_STATE.$2"' 'if [ "$1" = is-enabled ]; then' \
@@ -72,7 +70,7 @@ printf '%s\n' '#!/bin/sh' 'printf "chown %s\n" "$*" >> "$GREETD_SETUP_CALLS"' >"
 printf '%s\n' '#!/bin/sh' 'printf "chmod %s\n" "$*" >> "$GREETD_SETUP_CALLS"' \
 	'[ "$1" = g+r ] || exit 0' "exec $real_chmod \"\$@\"" >"$fake_bin/chmod"
 printf '%s\n' '#!/bin/sh' 'printf "0\n"' >"$root_bin/id"
-chmod +x "$fake_bin/sudo" "$fake_bin/pacman" "$fake_bin/paru" "$fake_bin/dms-greeter" \
+chmod +x "$fake_bin/sudo" "$fake_bin/pacman" "$fake_bin/dms-greeter" \
 	"$fake_bin/systemctl" "$fake_bin/niri" "$fake_bin/chown" "$fake_bin/chmod" "$root_bin/id"
 
 run_setup() {
@@ -151,6 +149,13 @@ case $dry_run_output in
 *"+ niri validate --config $niri_config"*) ;;
 *) fail 'A dry run must report the greeter Niri validation.' ;;
 esac
+
+missing_greeter_output=$(DMS_GREETER_COMMAND=dms-greeter-absent run_setup --dry-run)
+case $missing_greeter_output in
+*'+ sudo pacman -S --needed --noconfirm dux-greeter'*) ;;
+*) fail 'A dry run must report the greeter installation when dms-greeter is missing.' ;;
+esac
+expect_no_changes 'A dry run without dms-greeter must not change anything.'
 case $dry_run_output in
 *"+ chmod g+r $settings_json"*) ;;
 *) fail 'A dry run must report granting group read on a 0600 settings.json.' ;;

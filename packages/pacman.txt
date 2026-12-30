@@ -28,9 +28,10 @@ capitaine-cursors # cursor theme in niri misc.kdl
 adw-gtk-theme # adw-gtk3 and adw-gtk3-dark: the GTK theme name the bar sets on a Light/Dark switch (docs/shell.md)
 
 # Login: greetd with the DMS greeter (ADR-0015); acl provides setfacl for
-# dms-greeter sync.
+# dms-greeter sync. Installed by scripts/setup-greetd.sh.
 greetd
 acl
+dux-greeter # provides dms-greeter; from the CachyOS repository, replaced the AUR greetd-dms-greeter-bin
 
 # Managed desktop configuration and helpers.
 matugen # DMS wallpaper theming and the Z13 rear-window template

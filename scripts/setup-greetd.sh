@@ -83,7 +83,7 @@ config_ownership_is_wrong() {
 	[ "$(stat -c '%U:%G %a' "$config_target" 2>/dev/null)" != 'root:root 644' ]
 }
 
-# dank-greeter's sync sets the greeter-group ACL but not the mode, and a 0600 file masks that ACL.
+# dms-greeter's sync sets the greeter-group ACL but not the mode, and a 0600 file masks that ACL.
 lacks_group_read() {
 	[ -f "$1" ] || return 1
 	case $(stat -L -c %A "$1") in
@@ -99,11 +99,6 @@ fi
 greeter_missing=false
 if ! command -v "$greeter_command" >/dev/null 2>&1; then
 	greeter_missing=true
-fi
-
-if [ "$greeter_missing" = true ] && ! command -v paru >/dev/null 2>&1; then
-	printf '%s\n' 'dms-greeter is missing and paru is not available.' >&2
-	exit 1
 fi
 
 if ! jq -e '.greeterPamExternallyManaged == true' "$settings_json" >/dev/null 2>&1; then
@@ -132,7 +127,7 @@ if [ "$dry_run" = true ]; then
 		printf '%s\n' '+ sudo pacman -S --needed --noconfirm greetd acl'
 	fi
 	if [ "$greeter_missing" = true ]; then
-		printf '%s\n' '+ paru -S --needed --noconfirm greetd-dms-greeter-bin'
+		printf '%s\n' '+ sudo pacman -S --needed --noconfirm dux-greeter'
 	fi
 	if [ "$config_differs" = true ]; then
 		printf '+ sudo install -Dm644 %s %s\n' "$config_source" "$config_target"
@@ -179,9 +174,9 @@ if [ "$greetd_missing" = true ]; then
 fi
 
 if [ "$greeter_missing" = true ]; then
-	paru -S --needed --noconfirm greetd-dms-greeter-bin
+	sudo pacman -S --needed --noconfirm dux-greeter
 	if ! command -v "$greeter_command" >/dev/null 2>&1; then
-		printf '%s\n' 'greetd-dms-greeter-bin installation completed without providing dms-greeter.' >&2
+		printf '%s\n' 'dux-greeter installation completed without providing dms-greeter.' >&2
 		exit 1
 	fi
 fi
@@ -213,7 +208,7 @@ if [ ! -f "$niri_config" ]; then
 	exit 1
 fi
 
-# dms-greeter 1.6.2 appends -C by moving a temp file owned by the invoking user.
+# dms-greeter before 2.2.2 appends -C by moving a temp file owned by the invoking user.
 if config_ownership_is_wrong; then
 	sudo chown root:root "$config_target"
 	sudo chmod 644 "$config_target"

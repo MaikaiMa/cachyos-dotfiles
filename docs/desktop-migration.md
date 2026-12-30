@@ -231,7 +231,7 @@ path is a user step, done per machine.
 Goal: the login screen matches the desktop's look and keyboard layout, without
 building a second implementation of the lock screen. [ADR-0015](adr/ADR-0015-use-the-dms-greeter-under-greetd-and-keep-the-dms-lock-screen.md)
 replaces the repository-owned greeter QML of ADR-0014 with `dms-greeter`
-(AUR `greetd-dms-greeter-bin`), which renders DMS's own greeter UI and syncs
+(package `dux-greeter`), which renders DMS's own greeter UI and syncs
 itself from the live DMS and Niri configuration; see
 [docs/greeter.md](greeter.md) for the mechanism and the full walkthrough.
 
@@ -243,15 +243,14 @@ Agent delivers:
   `pam_gnome_keyring.so` auth/password/session lines from `/etc/pam.d/sddm`,
   authoritative because `dms/look.json` sets `greeterPamExternallyManaged`.
 - `scripts/setup-greetd.sh` (`--dry-run`, `--switch`): idempotent; installs
-  `greetd`, `acl`, and `greetd-dms-greeter-bin` when missing, installs the
+  `greetd`, `acl`, and `dux-greeter` when missing, installs the
   two system files when they differ, runs `dms-greeter sync --yes`,
   validates the generated Niri greeter config, and prints
   `dms-greeter status`. Only `--switch` disables SDDM and enables greetd,
   and never with `--now`.
 - `tests/setup-greetd.sh`, exercised by `tests/validate.sh`, against fake
   binaries.
-- `packages/pacman.txt`: `greetd`, `acl`. `packages/aur.txt`:
-  `greetd-dms-greeter-bin`.
+- `packages/pacman.txt`: `greetd`, `acl`, `dux-greeter`.
 - Docs: `docs/greeter.md` with the install order, the verification
   checklist, the rollback, and known limits.
 

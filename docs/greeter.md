@@ -1,10 +1,11 @@
 # Login screen: greetd with the DMS greeter
 
 The login screen is [greetd](https://sr.ht/~kennylevinsen/greetd/) running
-`dms-greeter`, the DankMaterialShell greeter (AUR
-[`greetd-dms-greeter-bin`](https://aur.archlinux.org/packages/greetd-dms-greeter-bin),
-upstream [dank-greeter](https://github.com/AvengeMedia/dank-greeter)), instead
-of SDDM. `dms-greeter` renders DMS's own login UI, so the login screen matches
+`dms-greeter`, the DankMaterialShell greeter (package `dux-greeter` from the
+CachyOS repository, upstream
+[dux-greeter](https://github.com/duxlabs-dev/dux-greeter)), instead of SDDM.
+Until 2026-12-30 it came from the AUR as `greetd-dms-greeter-bin`, which was
+dropped when the project was renamed; the command is still `dms-greeter`. `dms-greeter` renders DMS's own login UI, so the login screen matches
 the desktop without a second, repository-owned implementation of the lock
 screen. DMS's built-in lock screen stays for locking the running session; see
 [ADR-0015](adr/ADR-0015-use-the-dms-greeter-under-greetd-and-keep-the-dms-lock-screen.md),
@@ -245,7 +246,7 @@ removes it.
 
 Re-run the sync after:
 
-- An upgrade of `greetd-dms-greeter-bin` (AUR).
+- An upgrade of `dux-greeter`.
 - Any change to the `input`, `output`, `cursor`, or `debug` sections of
   `~/.config/niri/config.kdl` or its includes.
 
@@ -268,7 +269,7 @@ repository files are authoritative, so a `.pacnew` here is normally
 discarded, but check it for upstream default changes worth adopting first.
 
 Until `setup-greetd.sh` has run on a machine, `./scripts/check-packages.sh`
-reports `greetd`, `acl` and `greetd-dms-greeter-bin` as missing. That is
+reports `greetd`, `acl` and `dux-greeter` as missing. That is
 expected: they are recorded in the manifests but installed by this script,
 not by bootstrap. Installing `greetd` alone, for example through the bulk
 install command in the README, is harmless; it stays disabled until
@@ -309,16 +310,16 @@ install command in the README, is harmless; it stays disabled until
   greeter until `./scripts/setup-greetd.sh` runs again.
 - `/etc/greetd/config.toml` accumulates a timestamped backup on every sync
   run; this is cosmetic and safe to clean up by hand.
-- dank-greeter 1.6.2's sync leaves `/etc/greetd/config.toml` owned by the
+- `dms-greeter sync` before 2.2.2 leaves `/etc/greetd/config.toml` owned by the
   invoking user with mode 0600, because its last rewrite moves a user-owned
   temporary file into place. greetd runs as root and reads it regardless;
   `setup-greetd.sh` restores `root:root` and mode 0644 after every sync.
 - The greeter UI is embedded in the `dms-greeter` binary and reads the live
   `settings.json` of whatever DMS version is installed. A DMS upgrade does
-  not change the login screen; the AUR package has to catch up on its own,
+  not change the login screen; `dux-greeter` has to catch up on its own,
   and until it does the greeter renders an older UI against newer settings.
-- `greetd-dms-greeter-bin` is AUR-maintained, not an official package; see
-  ADR-0009 for how this repository treats AUR dependencies.
+- `dux-greeter` is in the CachyOS repository, not in Arch's own; plain Arch
+  has only the AUR package `dux-greeter-bin`.
 - The "Steam" session appears in the greeter's session picker only once
   `gamescope-session-cachyos` is installed and `scripts/setup-sessions.sh`
   has run; see [docs/gaming.md](gaming.md). A newly installed session package

@@ -4,6 +4,7 @@
 - Date: 2026-09-22
 - Supersedes: ADR-0014
 - Amends: ADR-0013 decision 3
+- Amended: 2026-12-30, the greeter package is `dux-greeter` from the CachyOS repository. The project was renamed to Dux and `greetd-dms-greeter-bin` left the AUR; the `dms-greeter` command and the rest of this decision are unchanged.
 
 ## Context
 

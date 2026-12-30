@@ -6,8 +6,8 @@ Since 2.0.0 (2026-11-02) the project is maintained by Dux Labs and the package
 is `dux-shell`; the `dms` binary, `dms.service` and the IPC keep their names.
 DMS moved its config, state and cache directories from `DankMaterialShell` to
 `dms` on first start and left symlinks at the old paths. The repo uses the new
-paths; `dms-greeter sync` 1.6.2 still links the greeter cache to the old paths,
-which resolve through those symlinks, so do not remove them. `docs/desktop-migration.md`
+paths, and so does the greeter cache since `dux-greeter` 2.2.1 was synced on
+2026-12-30. `docs/desktop-migration.md`
 phase 2 moved the shell into the chezmoi-managed tree; this guide documents the
 result and how to iterate on it day to day. The former Noctalia configuration
 is preserved only as the `noctalia-final` Git tag.

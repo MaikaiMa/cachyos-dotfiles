@@ -91,7 +91,7 @@ system-update
 The helper is the guarded version of `paru -Syu; and flatpak update`
 (ADR-0025). Before it upgrades anything it lists the fragile pending packages
 with their version jump: kernels, Mesa, niri, Quickshell, DMS (`dux-shell`),
-systemd, greetd, and `greetd-dms-greeter-bin`. When that list is not empty and
+systemd, greetd, and `dux-greeter`. When that list is not empty and
 the helper runs in a terminal, it asks `Continue with the upgrade? [Y/n]` once;
 Enter continues, anything else cancels before anything is installed.
 `system-update --yes` skips the question, and so does running the helper
@@ -112,7 +112,7 @@ silent:
 - unmerged `.pacnew` files, with the `pacdiff` command to merge them;
 - a reminder to re-run `scripts/setup-sessions.sh` when
   `/etc/pacman.conf.pacnew` is among them (ADR-0023);
-- a reminder to re-sync the greeter when `greetd-dms-greeter-bin` was updated;
+- a reminder to re-sync the greeter when `dux-greeter` was updated;
 - the updated packages that keep running old code until a reboot: kernels,
   Mesa, niri, Quickshell, DMS, systemd, greetd.
 
@@ -156,6 +156,15 @@ it finds, so that file replaces `/etc/paru.conf` and repeats its defaults.
 archlinux.org rate-limits the news feed (`429 Too Many Requests`) when it is
 fetched repeatedly in a short time; the message is harmless and paru carries on.
 
+The same file sets `CleanAfter`: after an install paru removes the downloaded
+sources and built packages from `~/.cache/paru/clone`. Without it, a package
+that saves its download without a version in the name (`raindrop`) reuses the
+old file on the next update and fails with "One or more files did not pass the
+validity check". An AUR package can then no longer be downgraded from that
+cache; the `snap-pac` snapshots cover a rollback. A build that fails is not
+cleaned, so if the message still appears, delete the package's directory under
+`~/.cache/paru/clone` and update again. Never skip the check.
+
 Neovim plugins are not part of this; update them with `:Lazy update` and copy
 the lockfile back as described in [docs/editor.md](editor.md#updating-plugins-and-the-lockfile).
 
@@ -165,7 +174,7 @@ Afterwards confirm that the manifests still match the machine:
 ./scripts/check-packages.sh
 ```
 
-After an upgrade of `greetd-dms-greeter-bin`, and after changing Niri input,
+After an upgrade of `dux-greeter`, and after changing Niri input,
 output, cursor, or debug configuration, re-sync the greeter:
 
 ```fish

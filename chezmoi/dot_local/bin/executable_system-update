@@ -9,7 +9,7 @@ flatpak_command=${FLATPAK_COMMAND:-flatpak}
 pacdiff_command=${PACDIFF_COMMAND:-pacdiff}
 # These keep running the old code until the kernel or the session restarts.
 reboot_pattern='^(linux-|mesa$|niri$|quickshell$|dux-shell|systemd$|greetd)'
-greeter_package=greetd-dms-greeter-bin
+greeter_package=dux-greeter
 
 usage() {
 	printf 'Usage: %s [--yes | --pending]\n' "${0##*/}"
